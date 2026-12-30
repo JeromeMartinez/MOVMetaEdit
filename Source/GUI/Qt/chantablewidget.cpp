@@ -508,8 +508,8 @@ void ChanTableWidget::Update_Table()
             {
                 QString Title;
                 QString UserData;
+                const bool Layout_Modified = Entry.value("layout", string()) != PreviousJson[Key].value("layout", string());
 
-                bool Layout_Modified = false;
                 if (Layout != Entry.end() && Layout->is_string())
                 {
                     Title = QString().fromStdString(Layout->get<string>());
@@ -517,15 +517,6 @@ void ChanTableWidget::Update_Table()
                     uint32_t Code;
                     mp4_chan_ChannelLayoutCode(Layout->get<string>(), Code);
                     UserData = QString::number(Code);
-
-                    if (PreviousJson.contains(Key))
-                    {
-                        auto PrevLayout = PreviousJson[Key].find("layout");
-                        if (PrevLayout != PreviousJson[Key].end() &&
-                            PrevLayout->is_string() &&
-                            PrevLayout->get<string>() != Layout->get<string>())
-                            Layout_Modified=true;
-                    }
                 }
 
                 QTableWidgetItem* Value = new QTableWidgetItem(Title);
@@ -544,7 +535,7 @@ void ChanTableWidget::Update_Table()
             {
                 QString Title;
                 QString UserData;
-                bool Descriptions_Modified=false;
+                const bool Descriptions_Modified = Entry.value("descriptions", string()) != PreviousJson[Key].value("descriptions", string());
 
                 if (Descriptions != Entry.end() && Descriptions->is_string() && !Descriptions->get<string>().empty())
                 {
@@ -570,15 +561,6 @@ void ChanTableWidget::Update_Table()
                                 UserData += "+";
                             UserData += QString().number(Code);
                         }
-                    }
-
-                    if (PreviousJson.contains(Key))
-                    {
-                        auto PrevDescriptions = PreviousJson[Key].find("descriptions");
-                        if (PrevDescriptions != PreviousJson[Key].end() &&
-                            PrevDescriptions->is_string() &&
-                            PrevDescriptions->get<string>() != Descriptions->get<string>())
-                            Descriptions_Modified = true;
                     }
                 }
                 else if (Layout != Entry.end() && Layout->is_string() && Layout->get<string>() == "UseChannelDescriptions")

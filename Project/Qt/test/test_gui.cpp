@@ -993,6 +993,7 @@ private slots:
             QMetaObject::invokeMethod(List, "activated", Q_ARG(int, Pos));
         }
         Table->setCurrentIndex(QModelIndex());
+        QCOMPARE(Table->item(Track, Column)->font().bold(), !After.isEmpty());
         if (After.isEmpty())
         {
             QCOMPARE(Dialog.Data(), Before);
