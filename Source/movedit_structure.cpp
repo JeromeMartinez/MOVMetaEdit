@@ -15,6 +15,8 @@
 using namespace std;
 using namespace ZenLib;
 
+const uint64_t MOVE_SIZE_MAX = 0x10000000;
+
 Structure::Structure(File* F_, const Ztring &Name_)
     :
     F(F_),
@@ -25,6 +27,7 @@ Structure::Structure(File* F_, const Ztring &Name_)
     freeIsPresent(false),
     moovOffsetMax(0),
     mdatOffset(0),
+    FileSize(0),
     freeOffset(0),
     freeTotalSize(0),
     Track(NULL),
@@ -40,7 +43,8 @@ Structure::~Structure()
 
 void Structure::Parse()
 {
-    Root_->TotalSize = F->Size_Get();
+    FileSize = F->Size_Get();
+    Root_->TotalSize = FileSize;
 
     for (;;)
     {
@@ -83,9 +87,83 @@ void Structure::Parse()
     }
 }
 
+bool Structure::pasp_Insert_UsesFree() const
+{
+    return mdatOffset >= moovOffsetMax; // mdat must not move
+}
+
+uint64_t Structure::pasp_Insert_MoveSize(const track_struct::video_struct &Video) const
+{
+    return (pasp_Insert_UsesFree() ? freeOffset : FileSize) - Video.pasp.Offset;
+}
+
+bool Structure::pasp_Insert_IsPossible(const track_struct::video_struct &Video) const
+{
+    if (pasp_Insert_UsesFree())
+    {
+        if (!freeIsPresent)
+            return false;
+
+        // Either the free atom is fully used or there must be enough place for the header of the remaining free atom
+        if (freeTotalSize != pasp_Size && freeTotalSize < pasp_Size + 8)
+            return false;
+        if (freeTotalSize - pasp_Size > (uint32_t)-1)
+            return false;
+    }
+
+    if (pasp_Insert_MoveSize(Video) > MOVE_SIZE_MAX)
+        return false;
+
+    for (size_t i = 0; i < Video.UpTotalSizes.size(); i++)
+        if (Video.UpHeaderSizes[i] == 8 && Video.UpTotalSizes[i] + pasp_Size > (uint32_t)-1)
+            return false;
+
+    return true;
+}
+
+void Structure::pasp_Insert_Update(track_struct::video_struct &Video, uint32_t h, uint32_t v)
+{
+    const uint64_t Offset = Video.pasp.Offset;
+
+    if (pasp_Insert_UsesFree())
+    {
+        freeTotalSize -= pasp_Size;
+        if (!freeTotalSize)
+            freeIsPresent = false;
+    }
+    else
+        FileSize += pasp_Size;
+    freeOffset += pasp_Size;
+    moovOffsetMax += pasp_Size;
+
+    for (tracks::iterator Track2 = Tracks.begin(); Track2 != Tracks.end(); Track2++)
+    {
+        if (Track2->WidthScalePos != (uint64_t)-1 && Track2->WidthScalePos >= Offset)
+            Track2->WidthScalePos += pasp_Size;
+
+        for (track_struct::videos::iterator Video2 = Track2->Videos.begin(); Video2 != Track2->Videos.end(); Video2++)
+        {
+            for (size_t i = 0; i < Video2->UpOffsets.size(); i++)
+            {
+                if (Video2->UpOffsets[i] == Video.UpOffsets[i])
+                    Video2->UpTotalSizes[i] += pasp_Size; // Atom containing the inserted atom
+                else if (Video2->UpOffsets[i] >= Offset)
+                    Video2->UpOffsets[i] += pasp_Size;
+            }
+            if (&*Video2 != &Video && Video2->pasp.Offset >= Offset)
+                Video2->pasp.Offset += pasp_Size;
+        }
+    }
+
+    Video.pasp.IsPresent = true;
+    Video.pasp.h = h;
+    Video.pasp.v = v;
+    Video.pasp.Offset += 8; // Content
+}
+
 void Structure::free(atom* Up)
 {
-    if (Up->StreamOffset == moovOffsetMax && Up->TotalSize >= 16)
+    if (Up->StreamOffset == moovOffsetMax && Up->TotalSize >= pasp_Size)
     {
         freeIsPresent = true;
         freeOffset = Up->StreamOffset;
@@ -353,21 +431,13 @@ void Structure::moov_trak_mdia_minf_stbl_stsd_xxxxVideo(atom* Up)
         }
     }
 
-    //Saving offsets
-    Video->UpOffsets.push_back(Up->Up->Up->Up->Up->Up->Up->StreamOffset); //moov
-    Video->UpTotalSizes.push_back(Up->Up->Up->Up->Up->Up->Up->TotalSize);
-    Video->UpOffsets.push_back(Up->Up->Up->Up->Up->Up->StreamOffset); //moov_trak
-    Video->UpTotalSizes.push_back(Up->Up->Up->Up->Up->Up->TotalSize);
-    Video->UpOffsets.push_back(Up->Up->Up->Up->Up->StreamOffset); //moov_trak_mdia
-    Video->UpTotalSizes.push_back(Up->Up->Up->Up->Up->TotalSize);
-    Video->UpOffsets.push_back(Up->Up->Up->Up->StreamOffset); //moov_trak_mdia_minf
-    Video->UpTotalSizes.push_back(Up->Up->Up->Up->TotalSize);
-    Video->UpOffsets.push_back(Up->Up->Up->StreamOffset); //moov_trak_mdia_minf_stbl
-    Video->UpTotalSizes.push_back(Up->Up->Up->TotalSize);
-    Video->UpOffsets.push_back(Up->Up->StreamOffset); //moov_trak_mdia_minf_stbl_stsd
-    Video->UpTotalSizes.push_back(Up->Up->TotalSize);
-    Video->UpOffsets.push_back(Up->StreamOffset); //moov_trak_mdia_minf_stbl_stsd_xxxxVideo
-    Video->UpTotalSizes.push_back(Up->TotalSize);
+    //Saving offsets, from moov to moov_trak_mdia_minf_stbl_stsd_xxxxVideo
+    for (atom* Item = Up; Item->Up; Item = Item->Up) // Root is excluded
+    {
+        Video->UpOffsets.insert(Video->UpOffsets.begin(), Item->StreamOffset);
+        Video->UpTotalSizes.insert(Video->UpTotalSizes.begin(), Item->TotalSize);
+        Video->UpHeaderSizes.insert(Video->UpHeaderSizes.begin(), Item->HeaderSize);
+    }
 }
 
 void Structure::moov_trak_mdia_minf_stbl_stsd_xxxx_pasp(atom* Up)
@@ -381,10 +451,12 @@ void Structure::moov_trak_mdia_minf_stbl_stsd_xxxx_pasp(atom* Up)
     if (Up->DataSize != 8)
     {
         cout << " Can not parse moov_trak_mdia_minf_stbl_stsd_xxxx_pasp (wrong size)" << endl;
+        IsOk = false; // Can be neither modified nor inserted
         return;
     }
 
     Video->pasp.Offset = Up->StreamOffset + Up->HeaderSize;
+    Video->pasp.IsPresent = true;
     Video->pasp.h = BigEndian2int32u(Up->DataContent + 0);
     Video->pasp.v = BigEndian2int32u(Up->DataContent + 4);
 }

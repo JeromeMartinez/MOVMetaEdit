@@ -49,18 +49,21 @@ public:
     bool        freeIsPresent;
     uint64_t    moovOffsetMax;
     uint64_t    mdatOffset;
+    uint64_t    FileSize;
     struct track_struct
     {
         struct video_struct
         {
             struct pasp_struct
             {
+                bool        IsPresent;
                 uint32_t    h;
                 uint32_t    v;
-                uint64_t    Offset;
+                uint64_t    Offset; // Of the content if present, else of the place where the atom can be inserted
 
                 pasp_struct()
                     :
+                    IsPresent(false),
                     h(0),
                     v(0),
                     Offset((uint64_t)-1)
@@ -70,6 +73,7 @@ public:
 
             vector<uint64_t> UpOffsets;
             vector<uint64_t> UpTotalSizes;
+            vector<uint64_t> UpHeaderSizes;
             pasp_struct pasp;
 
             video_struct()
@@ -107,6 +111,13 @@ public:
     track_struct::video_struct* Video;
 
     void Parse ();
+
+    // Insertion of a pasp atom
+    static const uint32_t pasp_Size = 16;
+    bool        pasp_Insert_UsesFree() const; // True if the free atom after moov is shrunk, false if all bytes up to the end of the file are moved
+    uint64_t    pasp_Insert_MoveSize(const track_struct::video_struct &Video) const; // Count of bytes to move
+    bool        pasp_Insert_IsPossible(const track_struct::video_struct &Video) const;
+    void        pasp_Insert_Update(track_struct::video_struct &Video, uint32_t h, uint32_t v); // Update offsets and sizes after the insertion
 
     void free                                                   (atom* Up);
     void mdat                                                   (atom* Up);

@@ -15,7 +15,63 @@
 using namespace std;
 using namespace ZenLib;
 
-const size_t BUFFER_SIZE_MAX = 0x10000000;
+static bool WriteAt(File &F, uint64_t Offset, const uint8_t* Buffer, size_t Buffer_Size)
+{
+    return F.GoTo(Offset)
+        && F.Write(Buffer, Buffer_Size) == Buffer_Size;
+}
+
+// Insert a pasp atom, S.pasp_Insert_IsPossible() must be true
+static bool pasp_Insert(File &F, const Structure &S, const Structure::track_struct::video_struct &Video, uint32_t h, uint32_t v)
+{
+    uint8_t Buffer[Structure::pasp_Size];
+
+    // New content: pasp then the moved content
+    size_t ToMove_Size = (size_t)S.pasp_Insert_MoveSize(Video);
+    vector<uint8_t> Content(Structure::pasp_Size + ToMove_Size);
+    int32u2BigEndian(&Content[0], Structure::pasp_Size);
+    int32u2BigEndian(&Content[4], Element::pasp);
+    int32u2BigEndian(&Content[8], h);
+    int32u2BigEndian(&Content[12], v);
+    if (ToMove_Size)
+    {
+        if (!F.GoTo(Video.pasp.Offset) || F.Read(&Content[Structure::pasp_Size], ToMove_Size) != ToMove_Size)
+            return false;
+    }
+
+    // Free, if there is something remaining
+    if (S.pasp_Insert_UsesFree() && S.freeTotalSize > Structure::pasp_Size)
+    {
+        int32u2BigEndian(Buffer + 0, (uint32_t)(S.freeTotalSize - Structure::pasp_Size));
+        int32u2BigEndian(Buffer + 4, Element::free);
+        if (!WriteAt(F, S.freeOffset + Structure::pasp_Size, Buffer, 8))
+            return false;
+    }
+
+    // pasp and moved content
+    if (!WriteAt(F, Video.pasp.Offset, &Content[0], Content.size()))
+        return false;
+
+    // Size of the atoms containing pasp
+    for (size_t i = 0; i < Video.UpOffsets.size(); i++)
+    {
+        uint64_t TotalSize_New = Video.UpTotalSizes[i] + Structure::pasp_Size;
+        if (Video.UpHeaderSizes[i] == 16)
+        {
+            int64u2BigEndian(Buffer, TotalSize_New);
+            if (!WriteAt(F, Video.UpOffsets[i] + 8, Buffer, 8))
+                return false;
+        }
+        else
+        {
+            int32u2BigEndian(Buffer, (uint32_t)TotalSize_New);
+            if (!WriteAt(F, Video.UpOffsets[i], Buffer, 4))
+                return false;
+        }
+    }
+
+    return true;
+}
 
 int main(int argc, char* argv[])
 {
@@ -190,7 +246,7 @@ int main(int argc, char* argv[])
 
                 if (pasp_ToModify == 'Y')
                 {
-                    if ((*Item)->mdatOffset >= (*Item)->moovOffsetMax && !(*Item)->freeIsPresent)
+                    if (!Video->pasp.IsPresent && !(*Item)->pasp_Insert_IsPossible(*Video))
                     {
                         pasp_ToModify = 'N';
                         ListNotCorrected.push_back((*Item)->Name);
@@ -217,7 +273,7 @@ int main(int argc, char* argv[])
             if ((pasp_ToModify == 'Y' || wscale_ToModify == 'Y') && !simulate)
             {
                 File::access_t Access = File::Access_Write;
-                if (pasp_ToModify && !(Video->pasp.h || Video->pasp.v))
+                if (pasp_ToModify == 'Y' && !Video->pasp.IsPresent)
                     Access = File::Access_Read_Write;
                 if (!F.Open((*Item)->Name, Access))
                 {
@@ -230,7 +286,7 @@ int main(int argc, char* argv[])
             }
 
             // PAR
-            if (Video->pasp.h || Video->pasp.v)
+            if (Video->pasp.IsPresent)
             {
                 stringstream Temp;
                 Temp << Video->pasp.h << ":" << Video->pasp.v;
@@ -239,210 +295,31 @@ int main(int argc, char* argv[])
             else
                 cout << "     ";
             cout << "|";
-            if (pasp_ToModify == 'Y' && !simulate)
+            if (pasp_ToModify == 'Y')
             {
-                if (Video->pasp.h || Video->pasp.v)
+                if (Video->pasp.IsPresent)
                 {
-                    if (F.GoTo(Video->pasp.Offset))
+                    if (!simulate)
                     {
-                        uint32_t h = par_h_New;
-                        uint32_t v = par_v_New;
                         uint8_t Buffer[8];
-                        int32u2BigEndian(Buffer, h);
-                        int32u2BigEndian(Buffer + 4, v);
-                        if (F.Write(Buffer, 8) != 8)
+                        int32u2BigEndian(Buffer, par_h_New);
+                        int32u2BigEndian(Buffer + 4, par_v_New);
+                        if (!WriteAt(F, Video->pasp.Offset, Buffer, 8))
                         {
                             pasp_ToModify = 'N';
                             ListWritingError.push_back((*Item)->Name);
                         }
                     }
-                    else
-                    {
-                        pasp_ToModify = 'N';
-                        ListSeekError.push_back((*Item)->Name);
-                    }
+                }
+                else if (simulate || pasp_Insert(F, **Item, *Video, par_h_New, par_v_New))
+                {
+                    // Next modifications in the same file depend on this one, also when simulating
+                    (*Item)->pasp_Insert_Update(*Video, par_h_New, par_v_New);
                 }
                 else
                 {
-                    size_t Buffer_Size;
-                    if ((*Item)->mdatOffset < (*Item)->moovOffsetMax)
-                    {
-                        if (F.Size_Get() - Video->pasp.Offset <= BUFFER_SIZE_MAX)
-                            Buffer_Size = (size_t)(F.Size_Get() - Video->pasp.Offset);
-                        else
-                        {
-                            pasp_ToModify = 'N';
-                            ListNotCorrected.push_back((*Item)->Name);
-                        }
-                    }
-                    else if ((*Item)->freeIsPresent)
-                    {
-                        if ((*Item)->freeOffset - Video->pasp.Offset <= BUFFER_SIZE_MAX)
-                            Buffer_Size = (size_t)((*Item)->freeOffset - Video->pasp.Offset);
-                        else
-                        {
-                            pasp_ToModify = 'N';
-                            ListNotCorrected.push_back((*Item)->Name);
-                        }
-                    }
-                    
-                    uint8_t* Buffer = NULL;
-                    if (pasp_ToModify == 'Y')
-                    {
-                        if (Buffer_Size < 16)
-                            Buffer_Size = 16;
-                        Buffer = new uint8_t[Buffer_Size];
-
-                        //Free
-                        if ((*Item)->mdatOffset >= (*Item)->moovOffsetMax && (*Item)->freeIsPresent)
-                        {
-                            int64_t freeTotalSize_New64 = (*Item)->freeTotalSize - 16;
-                            if (freeTotalSize_New64 <= (uint32_t)-1)
-                            {
-                                int32_t freeTotalSize_New32 = (int32_t)freeTotalSize_New64;
-                                int32u2BigEndian(Buffer + 0, freeTotalSize_New32);
-                                int32u2BigEndian(Buffer + 4, Element::free);
-                            }
-                            else
-                            {
-                                pasp_ToModify = 'N';
-                                ListWritingError.push_back((*Item)->Name);
-                            }
-                            
-                            if (pasp_ToModify == 'Y')
-                            {
-                                if (!F.GoTo((*Item)->freeOffset + 16))
-                                {
-                                    pasp_ToModify = 'N';
-                                    ListSeekError.push_back((*Item)->Name);
-                                }
-                            }
-                            if (pasp_ToModify == 'Y')
-                            {
-                                if (F.Write(Buffer, 8) != 8)
-                                {
-                                    pasp_ToModify = 'N';
-                                    ListWritingError.push_back((*Item)->Name);
-                                }
-                            }
-                        }
-                    }
-
-                    // Move
-                    if (pasp_ToModify == 'Y')
-                    {
-                        if (!F.GoTo(Video->pasp.Offset))
-                        {
-                            pasp_ToModify = 'N';
-                            ListWritingError.push_back((*Item)->Name);
-                        }
-                    }
-                    if (pasp_ToModify == 'Y')
-                    {
-                        if (F.Read(Buffer, Buffer_Size) != Buffer_Size)
-                        {
-                            pasp_ToModify = 'N';
-                            ListWritingError.push_back((*Item)->Name);
-                        }
-                    }
-                    if (pasp_ToModify == 'Y')
-                    {
-                        if (!F.GoTo(Video->pasp.Offset + 16))
-                        {
-                            pasp_ToModify = 'N';
-                            ListWritingError.push_back((*Item)->Name);
-                        }
-                    }
-                    if (pasp_ToModify == 'Y')
-                    {
-                        if (F.Write(Buffer, Buffer_Size) != Buffer_Size)
-                        {
-                            pasp_ToModify = 'N';
-                            ListWritingError.push_back((*Item)->Name);
-                        }
-                    }
-
-                    // Write
-                    if (pasp_ToModify == 'Y')
-                    {
-                        // Write pasp
-                        int32u2BigEndian(Buffer + 0, 16);
-                        int32u2BigEndian(Buffer + 4, Element::pasp);
-                        int32u2BigEndian(Buffer + 8, 9);
-                        int32u2BigEndian(Buffer + 12, 10);
-                        if (!F.GoTo(Video->pasp.Offset))
-                        {
-                            pasp_ToModify = 'N';
-                            ListWritingError.push_back((*Item)->Name);
-                        }
-                        else
-                        {
-                            // We are adding bytes, we need to modify atom positions of other videos accordingly accordingly
-                            for (std::vector<Structure::track_struct::video_struct>::iterator Video2 = Video + 1; Video2 != Track->Videos.end(); Video2++)
-                                if (Video2->UpOffsets.size() == 7) // moov_trak_mdia_minf_stbl_stsd_xxxxVideo
-                                {
-                                    Video2->UpOffsets[Video2->UpOffsets.size() - 1] += 16; // size of injected pasp atom
-                                    Video2->pasp.Offset += 16; // size of injected pasp atom
-                                    for (size_t i = 0; i < Video2->UpOffsets.size() - 1; i++) // -1 because index size()-1 is video atom, not changed
-                                        Video2->UpTotalSizes[i] += 16; // size of injected pasp atom
-                                }
-
-                            // We are adding bytes, we need to modify atom positions of other tracks accordingly accordingly
-                            for (std::vector<Structure::track_struct>::iterator Track2 = Track + 1; Track2 != (*Item)->Tracks.end(); Track2++)
-                                for (std::vector<Structure::track_struct::video_struct>::iterator Video2 = Track2->Videos.begin(); Video2 != Track2->Videos.end(); Video2++)
-                                    if (Video2->UpOffsets.size() == 7)
-                                    {
-                                        for (size_t i = 1; i < Video2->UpOffsets.size(); i++) // 1 because index 0 is moov atom, not changed
-                                            Video2->UpOffsets[i] += 16; // size of injected pasp atom
-                                        Video2->pasp.Offset += 16; // size of injected pasp atom
-                                    }
-                        }
-                    }
-                    if (pasp_ToModify == 'Y')
-                    {
-                        if (F.Write(Buffer, 16) != 16)
-                        {
-                            pasp_ToModify = 'N';
-                            ListWritingError.push_back((*Item)->Name);
-                        }
-                    }
-
-                    if (pasp_ToModify == 'Y')
-                    {
-                        vector<uint64_t>::iterator paspUpTotalSize = Video->UpTotalSizes.begin();
-                        for (vector<uint64_t>::iterator paspOffset = Video->UpOffsets.begin(); paspOffset != Video->UpOffsets.end(); paspOffset++)
-                        {
-                            int64_t paspUpTotalSize_New64 = *paspUpTotalSize + 16;
-                            if (paspUpTotalSize_New64 <= (uint32_t)-1)
-                            {
-                                int32_t paspUpTotalSize_New32 = (int32_t)paspUpTotalSize_New64;
-                                int32u2BigEndian(Buffer, paspUpTotalSize_New32);
-                            }
-                            else
-                            {
-                                pasp_ToModify = 'N';
-                                ListWritingError.push_back((*Item)->Name);
-                            }
-
-                            if (pasp_ToModify == 'Y')
-                            {
-                                if (!F.GoTo(*paspOffset))
-                                {
-                                    pasp_ToModify = 'N';
-                                    ListWritingError.push_back((*Item)->Name);
-                                    break;
-                                }
-                                if (F.Write(Buffer, 4) != 4)
-                                {
-                                    pasp_ToModify = 'N';
-                                    ListWritingError.push_back((*Item)->Name);
-                                    break;
-                                }
-
-                                paspUpTotalSize++;
-                            }
-                        }
-                    }
+                    pasp_ToModify = 'N';
+                    ListWritingError.push_back((*Item)->Name);
                 }
             }
             cout << pasp_ToModify;
