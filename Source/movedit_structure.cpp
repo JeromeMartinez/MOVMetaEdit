@@ -174,12 +174,12 @@ void Structure::moov_trak_tkhd(atom* Up)
         return;
     }
     if ((Version == 0 && Up->DataSize < 0x54)
-        || (Version == 1 && Up->DataSize < 0x5C))
+        || (Version == 1 && Up->DataSize < 0x60))
     {
         cout << " Can not parse moov_tkhd (too small)" << endl;
         return;
     }
-    size_t ExtraBytes = Version == 0 ? 0 : 8;
+    size_t ExtraBytes = Version == 0 ? 0 : 12; // creation_time, modification_time and duration are 64-bit
 
     uint16_t Width_Temp = BigEndian2int16u(Up->DataContent + ExtraBytes + 0x4C);
     uint16_t Height_Temp = BigEndian2int16u(Up->DataContent + ExtraBytes + 0x50);
