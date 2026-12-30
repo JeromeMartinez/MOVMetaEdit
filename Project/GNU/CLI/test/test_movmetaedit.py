@@ -629,12 +629,23 @@ class Fields(TestCase):
                     self.assertEqual((row["w-scale"], row["w-scale M"]), ("%.3f" % value, "Y"))
 
     def test_video_description(self):
-        def content(**kwargs):
-            return mdat_first(video(entry=video_entry(colr(1, 1, 1), **kwargs)))
-        row, = self.check(content(), ["--stsd-video-version", "3", "--temporal-quality", "512"],
-                          content(version=3, quality=512))
-        self.assertEqual((row["vid. version"], row["vid. version M"]), ("3", "Y"))
-        self.assertEqual((row["temp. quality"], row["temp. quality M"]), ("512", "Y"))
+        # Was not written if there is no colr atom
+        for extensions in (), (colr(1, 1, 1),), (pasp(1, 1), gama(2)):
+            for first in (), (audio(),):
+                def content(**kwargs):
+                    entry = video_entry(*extensions, **kwargs)
+                    # Bytes after the end of the compressor name are kept
+                    entry = entry.replace(b"\4Test" + bytes(4), b"\4Test\0abc")
+                    return mdat_first(*first, video(entry=entry))
+                with self.subTest(extensions=extensions, first=bool(first)):
+                    row, = self.check(content(), ["--stsd-video-version", "3"], content(version=3))
+                    self.assertEqual((row["vid. version"], row["vid. version M"]), ("3", "Y"))
+                    row, = self.check(content(), ["--temporal-quality", "512"],
+                                      content(quality=512))
+                    self.assertEqual((row["temp. quality"], row["temp. quality M"]), ("512", "Y"))
+                    self.check(content(version=1, quality=2), [
+                        "--stsd-video-version", "2", "--temporal-quality", "1023"],
+                        content(version=2, quality=1023))
 
     def test_all(self):
         self.check(mdat_first(video(), audio(), audio(id=3)), [
