@@ -153,9 +153,9 @@ QWidget* ItemDelegate::createEditor(QWidget* Parent,
     QLineEdit *Editor = new QLineEdit(Parent);
 
     if(Index.sibling(Index.row(), REGISTRY_COLUMN).data(Qt::EditRole).toString() == "ad-id.org")
-        Editor->setValidator(new AdIdValidator);
+        Editor->setValidator(new AdIdValidator(Editor));
     else
-        Editor->setValidator(new OtherValidator);
+        Editor->setValidator(new OtherValidator(Editor));
 
     return Editor;
 }
