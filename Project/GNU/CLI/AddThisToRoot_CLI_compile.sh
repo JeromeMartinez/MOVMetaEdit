@@ -33,15 +33,15 @@ if test -e Project/GNU/CLI/configure; then
    echo MOV_MetaEdit compiled
   else
    echo Problem while compiling MOV_MetaEdit
-   exit
+   exit 1
   fi
  else
   echo Problem while configuring MOV_MetaEdit
-  exit
+  exit 1
  fi
 else
  echo MOV_MetaEdit directory is not found
- exit
+ exit 1
 fi
 cd $Home
 
