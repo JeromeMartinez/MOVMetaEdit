@@ -1037,7 +1037,8 @@ class Malformed(TestCase):
         self.check_refused(mdat_first(video()) + MDAT)
 
     def test_64_bit_size(self):
-        for size in 1, 15, 2 ** 64 - 1:
+        # Was an infinite loop if the next atom is before or at the same place
+        for size in 0, 1, 15, 2 ** 63, 2 ** 64 - len(FTYP), 2 ** 64 - 1:
             with self.subTest(size):
                 self.check_refused(FTYP + struct.pack(">I4sQ", 1, b"mdat", size) +
                                    mdat_first(video()))

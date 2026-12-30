@@ -184,11 +184,6 @@ bool mp4_Base::Read_Header (block &NewChunk)
         Global->In.GoTo(Position);
         return false;
     }
-    if (NewChunk.Content.Size<8 && NewChunk.Content.Size != 1)
-        throw exception_valid("invalid atom size");
-    if (Global->In.Position_Get() - 8 + NewChunk.Content.Size>Chunk.File_In_Position + Chunk.Header.Size + Chunk.Content.Size)
-        throw exception_valid("truncated");
-
     if (NewChunk.Content.Size == 1)
     {
         //64-bit size
@@ -202,7 +197,11 @@ bool mp4_Base::Read_Header (block &NewChunk)
     else
         NewChunk.Header.Size = 8;
 
+    if (NewChunk.Content.Size<NewChunk.Header.Size)
+        throw exception_valid("invalid atom size");
     NewChunk.Content.Size -= NewChunk.Header.Size;
+    if (NewChunk.Content.Size>Chunk.File_In_Position + Chunk.Header.Size + Chunk.Content.Size - Global->In.Position_Get())
+        throw exception_valid("truncated");
 
     return true;
 }
