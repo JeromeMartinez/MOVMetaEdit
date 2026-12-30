@@ -278,12 +278,15 @@ public:
         };
         struct block_moov_trak_mdia_minf_stbl_stsd_xxxx_colr
         {
+            uint32_t    Type;
             uint16_t    Primaries;
             uint16_t    Transfer;
             uint16_t    Matrix;
+            string      End; // Bytes after the known fields
 
             block_moov_trak_mdia_minf_stbl_stsd_xxxx_colr()
             {
+                Type=0x6E636C63; // nclc
                 Primaries=0;
                 Transfer=0;
                 Matrix=0;
@@ -1001,6 +1004,7 @@ public:
             int32u  After_Subs_Name; //If it is an empty atom
             bool    IsModified;
             bool    IsRemovable;
+            bool    IsIgnored; //Not supported and kept as it is, another atom may have the same name
             bool    Size_IsModified;
             
             content()
@@ -1014,6 +1018,7 @@ public:
                 After_Subs_Name=0x00000000;
                 IsModified=false;
                 IsRemovable=false;
+                IsIgnored=false;
                 Size_IsModified=false;
             }
 

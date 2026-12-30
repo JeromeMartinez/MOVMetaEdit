@@ -695,6 +695,23 @@ class Fields(TestCase):
                              ("9,16,9", (9, 16, 9), "9,16,9"),
                              ("0,65535,0", (0, 65535, 0), "0,65535,0"))
 
+    def test_other_color_atoms(self):
+        # Were refused, the ones without color parameters are kept
+        def nclx(*values):
+            return atom(b"colr", b"nclx", struct.pack(">HHHB", *values, 128))
+        profiles = atom(b"colr", b"prof", bytes(128)), atom(b"colr", b"rICC", bytes(100))
+        for before, first, last in (((nclx(1, 1, 1),), (), (nclx(9, 16, 9),)),
+                                    (profiles, profiles, (colr(9, 16, 9),)),
+                                    ((*profiles, nclx(1, 1, 1)), profiles, (nclx(9, 16, 9),)),
+                                    ((nclx(1, 1, 1), *profiles), (), (nclx(9, 16, 9), *profiles))):
+            with self.subTest(before):
+                row, = self.check_unchanged(mdat_first(video(*before)))
+                self.assertEqual(row["Color"], "" if before == profiles else "1,1,1")
+                self.check(mdat_first(video(*before)), ["--color", "9,16,9"],
+                           mdat_first(video(*first, *last)))
+                self.check(mdat_first(video(*before)), ["--color-delete"],
+                           mdat_first(video(*[a for a in before if a in profiles])))
+
     def test_field(self):
         self.check_extension("Field", "--field", "--field-delete", fiel, (1, 0),
                              ("2,14", (2, 14), "2,14"), ("255,255", (255, 255), "255,255"))
