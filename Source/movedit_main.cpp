@@ -228,9 +228,7 @@ int main(int argc, char* argv[])
             {
                 stringstream Temp;
                 Temp << Video->pasp.h << ":" << Video->pasp.v;
-                for (size_t Pos = 0; Pos < 5 - Temp.str().size(); ++Pos)
-                    cout << " ";
-                cout << Temp.str();
+                cout << setw(5) << Temp.str();
             }
             else
                 cout << "     ";
