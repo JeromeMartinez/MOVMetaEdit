@@ -437,6 +437,34 @@ class Files(TestCase):
                                                   env={"LC_ALL": locale}), OK, self.output)
                     self.assertEqual(self.read(name), mdat_first(video(pasp(9, 10))))
 
+    def test_displayed_names(self):
+        # First character was removed if there is no folder, or common folder was cut anywhere
+        for names, expected in (
+                (["a.mov"], ["a.mov"]), (["d/a.mov"], ["a.mov"]), (["./a.mov"], ["a.mov"]),
+                (["a1.mov", "a2.mov"], ["a1.mov", "a2.mov"]),
+                (["a.mov", "a.mov2"], ["a.mov", "a.mov2"]),
+                (["a.mov", "d/a.mov"], ["a.mov", "d/a.mov"]),
+                (["d/a.mov", "a.mov"], ["d/a.mov", "a.mov"]),
+                (["d/a.mov", "d/ab.mov"], ["a.mov", "ab.mov"]),
+                (["d/s1/a.mov", "d/s2/bb.mov"], ["s1/a.mov", "s2/bb.mov"]),
+                (["d/s/a.mov", "d/s2/a.mov"], ["s/a.mov", "s2/a.mov"]),
+                (["none.mov", "a.mov"], ["none.mov", "a.mov"])):
+            with self.subTest(names):
+                for name in names:
+                    if name != "none.mov":
+                        self.write(mdat_first(video()), name)
+                code = ERROR if "none.mov" in names else OK
+                self.assertEqual(self.run_cli("-s", "-p", "9:10", names=names), code, self.output)
+                self.assertEqual([row["Name"] for row in self.rows()], expected)
+
+    def test_directory(self):
+        for name in "d/sub1/a.mov", "d/sub2/bb.mov":
+            self.write(mdat_first(video()), name)
+        self.assertEqual(self.run_cli("-p", "9:10", names=["d"]), OK, self.output)
+        self.assertEqual(sorted(row["Name"] for row in self.rows()), ["sub1/a.mov", "sub2/bb.mov"])
+        for name in "d/sub1/a.mov", "d/sub2/bb.mov":
+            self.assertEqual(self.read(name), mdat_first(video(pasp(9, 10))))
+
     def test_exit_code_does_not_depend_on_count_of_files(self):
         names = ["%d.mov" % i for i in range(3)]
         for name in names:
@@ -876,11 +904,17 @@ class AdId(TestCase):
                 self.assertEqual(self.result()[0], "No")
 
     def test_name(self):
-        self.write(self.content(), "d/ABCD1234000H.mov")
-        self.assertEqual(self.run_cli("--adid", "auto", names=["d/ABCD1234000H.mov"]), OK,
-                         self.output)
-        self.assertEqual(self.read("d/ABCD1234000H.mov"),
-                         self.content(*self.adid("ad-id.org", "ABCD1234000H")))
+        # Was without its first character if there is no folder
+        for names in (["ABCD1234000H.mov"], ["d/ABCD1234000H.mov"],
+                      ["d/s1/ABCD1234000H.mov", "d/s22/ABCD1235000H.mov"],
+                      ["ABCD1234000H.mov", "ABCD1235000H.mov", "d/ABCD1236000H.mov"]):
+            with self.subTest(names):
+                for name in names:
+                    self.write(self.content(), name)
+                self.assertEqual(self.run_cli("--adid", "auto", names=names), OK, self.output)
+                for name in names:
+                    self.assertEqual(self.read(name), self.content(
+                        *self.adid("ad-id.org", os.path.basename(name)[:12])))
 
     def test_empty_list(self):
         meta = atom(b"meta", full_atom(b"hdlr", bytes(4), b"mdta", bytes(12)),

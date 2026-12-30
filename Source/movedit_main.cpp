@@ -856,40 +856,21 @@ int main(int argc, char* argv[])
     // Removing common data in file name
     if (!List.empty())
     {
-        size_t Max = (size_t)-1;
+        size_t Max = List[0].size();
         for (ZtringList::iterator Item = List.begin(); Item != List.end(); Item++)
         {
-            if (Item->empty())
-            {
-                Max = (size_t)-1;
-                break; // Problem
-            }
-            if (Max > Item->size())
-                Max = Item->size() - 1;
-            for (size_t Pos = 0; Pos < Max; ++Pos)
-            {
-                if ((*Item)[Pos] != List[0][Pos])
-                {
-                    Max = Pos;
-                    break;
-                }
-            }
+            size_t Pos = 0;
+            while (Pos < Max && Pos < Item->size() && (*Item)[Pos] == List[0][Pos])
+                ++Pos;
+            Max = Pos;
         }
-        if (Max && Max != (size_t)-1)
-        {
-            if (List[0].find(PathSeparator, Max) == string::npos)
-            {
-                do
-                {
-                    --Max;
-                }
-                while (Max && List[0][Max] != PathSeparator);
-                ++Max;
-            }
 
-            for (ZtringList::iterator Item = List.begin(); Item != List.end(); Item++)
-                Item->erase(0, Max);
-        }
+        // Cut only after a path separator
+        while (Max && List[0][Max - 1] != PathSeparator)
+            --Max;
+
+        for (ZtringList::iterator Item = List.begin(); Item != List.end(); Item++)
+            Item->erase(0, Max);
     }
     size_t Max = 0;
     for (ZtringList::iterator Item = List.begin(); Item != List.end(); Item++)
