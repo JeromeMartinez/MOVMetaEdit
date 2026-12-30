@@ -250,7 +250,7 @@ void TableWidget::Setup(Core *C)
 //---------------------------------------------------------------------------
 void TableWidget::Set_Modified(int Row, bool Modified)
 {
-    if(Row > this->rowCount())
+    if(Row < 0 || Row >= this->rowCount())
         return;
 
     for(int Col = 0; Col < this->columnCount(); Col++)
