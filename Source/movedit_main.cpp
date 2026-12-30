@@ -46,7 +46,8 @@ int main(int argc, char* argv[])
         cout << argv[argp] << endl;
 
         if (Ztring(argv[argp]) == __T("-p")
-         || Ztring(argv[argp]) == __T("-par"))
+         || Ztring(argv[argp]) == __T("-par")
+         || Ztring(argv[argp]) == __T("--par"))
         {
             par_h_New = 9;
             par_v_New = 10;
@@ -57,7 +58,8 @@ int main(int argc, char* argv[])
             }
         }
         else if (Ztring(argv[argp]) == __T("-w")
-              || Ztring(argv[argp]) == __T("-width-scale"))
+              || Ztring(argv[argp]) == __T("-width-scale")
+              || Ztring(argv[argp]) == __T("--width-scale"))
         {
             //stringstream Scale_Xss;
             //Scale_Xss << argv[2];
