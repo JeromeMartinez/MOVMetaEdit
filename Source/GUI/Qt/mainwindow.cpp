@@ -241,7 +241,7 @@ void MainWindow::on_Table_Widget_itemSelectionChanged()
 //---------------------------------------------------------------------------
 void MainWindow::Show_Context_Menu(const QPoint& Pos)
 {
-    Context_Menu->exec(Ui->Table_Widget->mapToGlobal(Pos));
+    Context_Menu->exec(Ui->Table_Widget->viewport()->mapToGlobal(Pos));
 }
 
 //---------------------------------------------------------------------------

@@ -364,6 +364,23 @@ private slots:
         QVERIFY(Table->rowCount() > 0);
     }
 
+    // Menu was not at the position of the mouse, the size of the headers was ignored
+    void Context_Menu()
+    {
+        MainWindow Window;
+        Window.show();
+        TableWidget* Table = Window.findChild<TableWidget*>();
+        QVERIFY(Table);
+
+        const QPoint Pos(30, 40);
+        const QPoint Global_Pos = Table->viewport()->mapToGlobal(Pos);
+        Menu_Pos = QPoint();
+        QTimer::singleShot(0, this, SLOT(Close_Menu()));
+        QContextMenuEvent Event(QContextMenuEvent::Mouse, Pos, Global_Pos);
+        QApplication::sendEvent(Table->viewport(), &Event);
+        QCOMPARE(Menu_Pos, Global_Pos);
+    }
+
     // Files from the command line were ignored
     void Open_Files()
     {
@@ -421,6 +438,18 @@ private slots:
     }
 
 public slots:
+    void Close_Menu()
+    {
+        QWidget* Menu = QApplication::activePopupWidget();
+        if(Menu)
+        {
+            Menu_Pos = Menu->pos();
+            Menu->close();
+        }
+        else
+            QTimer::singleShot(10, this, SLOT(Close_Menu()));
+    }
+
     void Close_Dialog()
     {
         QWidget* Dialog = QApplication::activeModalWidget();
@@ -474,6 +503,7 @@ private:
 
     QList<QMessageBox::StandardButton> Answers;
     QSize Dialog_Size;
+    QPoint Menu_Pos;
 };
 
 QTEST_MAIN(Tests)
