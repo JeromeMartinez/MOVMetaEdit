@@ -146,6 +146,71 @@ private:
     }
 
     //---------------------------------------------------------------------------
+    // Fill all the fields with values which depend on a number
+    static void Set(MetaDataType& MetaData, int Number)
+    {
+        MetaData.AdIDRegistry = "ad-id.org";
+        MetaData.AdIDValue = QString("EFGH000000%1").arg(Number);
+        MetaData.AdIDValid = true;
+        MetaData.clef = MetaData.prof = MetaData.enof = QString("%1x576").arg(700 + Number);
+        MetaData.pasp = QString("%1:54").arg(50 + Number);
+        MetaData.wscl = QString("0.90%1").arg(Number);
+        MetaData.fiel = Number % 2 ? "1,0" : Number ? "2,14" : "2,9";
+        MetaData.colr = QString("%1,16,9").arg(5 + Number);
+        MetaData.gama = QString("2.%100").arg(Number);
+        MetaData.clap = QString("%1,576,0,0").arg(700 + Number);
+        MetaData.mdcv_primaries = QString("0.68%1,0.320,0.265,0.690,0.150,0.060,0.313,0.329").arg(Number);
+        MetaData.mdcv_luminance = QString("100%1.0000,0.0050").arg(Number);
+        MetaData.clli_maxcll = QString("100%1.0000").arg(Number);
+        MetaData.clli_maxfall = QString("40%1.0000").arg(Number);
+    }
+
+    //---------------------------------------------------------------------------
+    static QString Value(const MetaDataType& MetaData, int Column, bool Technical)
+    {
+        if (Technical)
+        {
+            const QString* const Values[] = { &MetaData.clef, &MetaData.prof, &MetaData.enof, &MetaData.pasp, &MetaData.wscl,
+                &MetaData.fiel, &MetaData.colr, &MetaData.gama, &MetaData.clap, &MetaData.mdcv_primaries,
+                &MetaData.mdcv_luminance, &MetaData.clli_maxcll, &MetaData.clli_maxfall, &MetaData.chan };
+            return *Values[Column - 1];
+        }
+        return Column == REGISTRY_COLUMN ? MetaData.AdIDRegistry : MetaData.AdIDValue;
+    }
+
+    //---------------------------------------------------------------------------
+    // Compare the content of the table with the opened files, return the first difference
+    static QString Difference(const QTableWidget& Table, Core& C, bool Technical)
+    {
+        if (Names(Table) != QStringList(C.Get_Files()->keys()))
+            return "Names: " + Names(Table).join(", ");
+
+        for (int Row = 0; Row < Table.rowCount(); Row++)
+        {
+            FileInfo Info = C.Get_Files()->value(Table.item(Row, 0)->text());
+            for (int Column = 1; Column < Table.columnCount(); Column++)
+            {
+                const QTableWidgetItem* Item = Table.item(Row, Column);
+                const bool Is_Code = Technical && (Column == TechTableWidget::FIEL_COLUMN ||
+                    Column == TechTableWidget::COLR_COLUMN || Column == TechTableWidget::CHAN_COLUMN);
+                const QString Text = Item ? Item->data(Is_Code ? Qt::UserRole : Qt::DisplayRole).toString() : "(no item)";
+                if (Text != Value(Info.MetaData, Column, Technical))
+                    return QString("%1, column %2: ").arg(Table.item(Row, 0)->text()).arg(Column) + Text;
+            }
+        }
+
+        const int Column = Table.horizontalHeader()->sortIndicatorSection();
+        for (int Row = 1; Column < Table.columnCount() && Row < Table.rowCount(); Row++)
+        {
+            const int Order = Table.item(Row - 1, Column)->text().compare(Table.item(Row, Column)->text());
+            if (Table.horizontalHeader()->sortIndicatorOrder() == Qt::AscendingOrder ? Order > 0 : Order < 0)
+                return QString("Row %1 is not sorted").arg(Row);
+        }
+
+        return QString();
+    }
+
+    //---------------------------------------------------------------------------
     // Same as the user: open the editor of the cell, change its content, leave the cell
     static bool Edit(QTableWidget& Table, const QString& Name, int Column, const QString& Value)
     {
@@ -448,14 +513,86 @@ private slots:
     }
 
     //---------------------------------------------------------------------------
+    void Sorted_data()
+    {
+        QTest::addColumn<bool>("Technical");
+        QTest::addColumn<int>("Column");
+        QTest::addColumn<int>("Order");
+
+        for (int Technical = 0; Technical < 2; Technical++)
+            for (int Column = 0; Column < (Technical ? (int)TechTableWidget::MAX_COLUMN : (int)MAX_COLUMN); Column++)
+                for (int Order = 0; Order < 2; Order++)
+                    QTest::newRow(QString("%1, column %2, %3").arg(Technical ? "technical" : "ad-id").arg(Column)
+                        .arg(Order ? "descending" : "ascending").toUtf8().constData()) << (bool)Technical << Column << Order;
+    }
+
+    // Rows are moved when the content of the sorted column is modified
+    void Sorted()
+    {
+        QFETCH(bool, Technical);
+        QFETCH(int, Column);
+        QFETCH(int, Order);
+
+        Core C;
+        TableWidget Table_1(0);
+        Table_1.Setup(&C);
+        TechTableWidget Table_2(0);
+        Table_2.Setup(&C);
+        QTableWidget& Table = Technical ? (QTableWidget&)Table_2 : (QTableWidget&)Table_1;
+        Table.setSortingEnabled(true);
+        Table.sortByColumn(Column, (Qt::SortOrder)Order);
+        Table.show();
+
+        // Files are not opened in the order of their names, nor in the order of their values
+        const char* const Files[] = { "ABCD0000003.mov", "ABCD0000001.mov", "b.mov", "ABCD0000002.mov", "a.mov" };
+        for (int Pos = 0; Pos < 5; Pos++)
+        {
+            C.Open_Files(Write(Files[Pos]));
+            Set(*C.Get_MetaData(Path(Files[Pos])), (Pos * 2) % 5);
+            Table_1.Update_Table();
+            Table_2.Update_Table();
+            QCOMPARE(Difference(Table, C, Technical), QString());
+        }
+
+        // Each value of each file
+        const int First = Technical ? 1 : 2, Last = Technical ? (int)TechTableWidget::MFAL_COLUMN : (int)VALUE_COLUMN;
+        for (int Pos = 0; Pos < 5; Pos++)
+            for (int Column_Edit = First; Column_Edit <= Last; Column_Edit++)
+            {
+                MetaDataType New;
+                Set(New, 4 - (Pos * 3) % 5);
+                QVERIFY(Edit(Table, Path(Files[Pos]), Column_Edit, Value(New, Column_Edit, Technical)));
+                QCOMPARE(Value(*C.Get_MetaData(Path(Files[Pos])), Column_Edit, Technical), Value(New, Column_Edit, Technical));
+                QCOMPARE(Difference(Table, C, Technical), QString());
+            }
+
+        C.Get_Files()->remove(Path(Files[0]));
+        C.Get_Files()->remove(Path(Files[2]));
+        Table_1.Update_Table();
+        Table_2.Update_Table();
+        QCOMPARE(Difference(Table, C, Technical), QString());
+
+        QVERIFY(Table.isSortingEnabled());
+        QCOMPARE(Table.horizontalHeader()->sortIndicatorSection(), Column);
+        QCOMPARE((int)Table.horizontalHeader()->sortIndicatorOrder(), Order);
+    }
+
+    //---------------------------------------------------------------------------
     void Window()
     {
         const QString File_1 = Write("ABCD1234567.mov"), File_2 = Write("b.mov"), File_3 = Write("c.mov");
         MainWindow Window;
         Window.show();
-        Drop(Window, QStringList() << File_1 << File_2 << File_3);
+        Drop(Window, QStringList() << File_2);
         TechTableWidget* Table = Window.findChild<TechTableWidget*>();
-        QCOMPARE(Names(*Table), QStringList() << File_1 << File_2 << File_3);
+        QHeaderView* Header = Table->horizontalHeader();
+        QTest::mouseClick(Header->viewport(), Qt::LeftButton, Qt::NoModifier, QPoint(Header->sectionViewportPosition(0) + 10, 10));
+        QCOMPARE(Header->sortIndicatorSection(), 0);
+        Drop(Window, QStringList() << File_3 << File_1);
+        Core C;
+        C.Open_Files(Dir->path());
+        QCOMPARE(Difference(*Table, C, true), QString());
+        QCOMPARE(Difference(*Window.findChild<TableWidget*>(), C, false), QString());
         QAction* Save = Window.findChild<QAction*>("Menu_File_Save_All");
         QVERIFY(Save->isEnabled()); // Ad-ID from the file name
 

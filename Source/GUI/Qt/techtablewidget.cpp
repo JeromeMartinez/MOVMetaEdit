@@ -13,6 +13,7 @@
 #include <QAction>
 #include <QSettings>
 
+#include "tablewidget.h"
 #include "techtablewidget.h"
 #include "channeldialog.h"
 
@@ -1498,6 +1499,8 @@ void TechTableWidget::Update_Table()
 {
     size_t Valid = 0;
 
+    SortingLocker Locker(this);
+
     //Get opened files
     FileList* Files = C->Get_Files();
 
@@ -1682,6 +1685,14 @@ bool TechTableWidget::edit(const QModelIndex& Index, EditTrigger Trigger, QEvent
     }
 
     return QTableWidget::edit(Index, Trigger, Event);
+}
+
+//---------------------------------------------------------------------------
+void TechTableWidget::commitData(QWidget* Editor)
+{
+    SortingLocker Locker(this);
+
+    QTableWidget::commitData(Editor);
 }
 
 //---------------------------------------------------------------------------

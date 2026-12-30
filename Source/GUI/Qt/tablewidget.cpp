@@ -293,6 +293,8 @@ void TableWidget::Update_Table()
     size_t Valid = 0;
     bool Modified = false;
 
+    SortingLocker Locker(this);
+
     //Get opened files
     FileList* Files = C->Get_Files();
 
@@ -408,6 +410,14 @@ void TableWidget::resizeEvent(QResizeEvent* Event)
 
     //Call base resizeEvent to handle the vertical resizing
     QTableView::resizeEvent(Event);
+}
+
+//---------------------------------------------------------------------------
+void TableWidget::commitData(QWidget* Editor)
+{
+    SortingLocker Locker(this);
+
+    QTableWidget::commitData(Editor);
 }
 
 //---------------------------------------------------------------------------

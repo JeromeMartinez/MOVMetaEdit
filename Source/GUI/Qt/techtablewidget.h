@@ -320,6 +320,7 @@ public:
     bool edit (const QModelIndex& Index, EditTrigger Trigger, QEvent* Event);
 
 protected slots:
+    void commitData(QWidget* Editor);
     void On_View_Option_Changed(bool Checked);
     void On_Value_Changed(int Row);
 

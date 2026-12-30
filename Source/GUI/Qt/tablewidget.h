@@ -29,6 +29,25 @@ enum COLUMNS
 };
 
 //---------------------------------------------------------------------------
+// Rows of a sorted table must not move while their content is updated
+class SortingLocker
+{
+public:
+    SortingLocker(QTableWidget* Table) : Table(Table), Sorting(Table->isSortingEnabled())
+    {
+        Table->setSortingEnabled(false);
+    }
+    ~SortingLocker()
+    {
+        Table->setSortingEnabled(Sorting);
+    }
+
+private:
+    QTableWidget* Table;
+    bool Sorting;
+};
+
+//---------------------------------------------------------------------------
 class AdIdValidator : public QValidator
 {
     Q_OBJECT
@@ -127,6 +146,7 @@ public:
     void resizeEvent(QResizeEvent* Event);
 
 protected slots:
+    void commitData(QWidget* Editor);
     void On_Value_Changed(int Row);
 
 signals:
