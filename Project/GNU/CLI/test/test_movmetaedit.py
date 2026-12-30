@@ -133,9 +133,8 @@ def mdhd(language=0, version=0, timescale=FRAME_RATE * 1000, duration=10000, dat
     return full_atom(b"mdhd", times, struct.pack(">HH", language, 0), version=version)
 
 
-def hdlr(component_type, component_subtype, name, pascal=True):
-    return full_atom(b"hdlr", component_type, component_subtype, bytes(12),
-                     bytes([len(name)]) + name if pascal else name + b"\0")
+def hdlr(component_type, component_subtype, name):
+    return full_atom(b"hdlr", component_type, component_subtype, bytes(12), name)
 
 
 def tapt(**sizes):
@@ -162,13 +161,13 @@ def stbl(description, samples=10, duration=1000, sample_size=10, offset=0, stts=
 
 
 def trak(kind, media_header, sample_table, *tail, id, header=None, language=0, media=None,
-         name=b"Handler", pascal=True, edits=None):
+         name=b"\7Handler", references=(full_atom(b"url ", flags=1),), edits=None):
     return atom(b"trak", header or tkhd(id), atom(b"edts", edits or elst((10000, 0, 1))),
                 atom(b"mdia", mdhd(language) if media is None else media,
-                     hdlr(b"mhlr", kind, name, pascal),
-                     atom(b"minf", media_header, hdlr(b"dhlr", b"url ", name, pascal),
-                          atom(b"dinf", full_atom(b"dref", struct.pack(">I", 1),
-                                                  full_atom(b"url ", flags=1))),
+                     hdlr(b"mhlr", kind, name),
+                     atom(b"minf", media_header, hdlr(b"dhlr", b"url ", name),
+                          atom(b"dinf", full_atom(b"dref", struct.pack(">I", len(references)),
+                                                  *references)),
                           sample_table)), *tail)
 
 
@@ -190,9 +189,9 @@ def tmcd(flags=0, timescale=FRAME_RATE * 1000, duration=1000, frames=FRAME_RATE,
                 bytes([frames]), end)
 
 
-def timecode(id=3, offset=0, description=None, **kwargs):
+def timecode(id=3, offset=0, description=None, font=bytes(20) + b"\7Courier", **kwargs):
     header = atom(b"gmhd", full_atom(b"gmin", struct.pack(">6H", 64, 32768, 32768, 32768, 0, 0)),
-                  atom(b"tmcd", full_atom(b"tcmi", bytes(20), b"\7Courier")))
+                  atom(b"tmcd", full_atom(b"tcmi", font)))
     return trak(b"tmcd", header, stbl(stsd(description or tmcd()), 1, 10000, 4, offset), id=id,
                 **dict(dict(header=tkhd(id, 0, 0)), **kwargs))
 
@@ -1093,14 +1092,14 @@ class Timecode(TestCase):
             atom(b"text", fixed(1), bytes(12), fixed(1), bytes(12), struct.pack(">I", 1 << 30)),
             atom(b"tmcd", full_atom(b"tcmi", struct.pack(">10H", 0, 0, 12, 0, 0, 0, 0, 65535, 65535,
                                                          65535), b"\x0dLucida Grande")))
-        minf = atom(b"minf", gmhd, hdlr(b"dhlr", b"url ", b"DataHandler"),
+        minf = atom(b"minf", gmhd, hdlr(b"dhlr", b"url ", b"\x0bDataHandler"),
                     atom(b"dinf", full_atom(b"dref", struct.pack(">I", 1),
                                             full_atom(b"url ", flags=1))),
                     stbl(stsd(tmcd(flags, *rate, frames)), 1, duration, 4, offset))
         return atom(b"trak", header or tkhd(id, 0, 0, flags=2, dates=(0, 0)),
                     atom(b"edts", edits or elst((10000, 0, 1))),
                     atom(b"mdia", mdhd(timescale=timescale, duration=duration, dates=(0, 0)),
-                         hdlr(b"mhlr", b"tmcd", b"TimeCodeHandler"), minf))
+                         hdlr(b"mhlr", b"tmcd", b"\x0fTimeCodeHandler"), minf))
 
     def check_created(self, timecode, number, track, **kwargs):
         """kwargs: video track"""
@@ -1504,6 +1503,34 @@ class Layout(TestCase):
         fragments = (atom(b"moof", bytes(8)) + atom(b"mdat", bytes(8))) * 10000
         self.check(moov_first(free(24), video()) + fragments, ["-p", "9:10"],
                    moov_first(free(8), video(pasp(9, 10))) + fragments)
+
+
+class OtherContent(TestCase):
+    """Content which is not used, it was refused if it is not the one of a usual MOV file"""
+
+    def test_handler_name(self):
+        for name in (b"", b"\0", b"VideoHandler\0", b"VideoHandler", b"\x0cVideoHandler\0",
+                     b"\x0dVideoHandler", bytes(20)):  # C string in a MP4 file
+            with self.subTest(name):
+                def content(*extensions):
+                    return mdat_first(video(*extensions, name=name), audio(name=name))
+                self.check(content(), ["-p", "9:10"], content(pasp(9, 10)))
+
+    def test_data_references(self):
+        url = full_atom(b"url ", flags=1)
+        for references in ((), (url, url), (full_atom(b"alis", flags=1),),
+                           (full_atom(b"url ", b"http://example.com/\0"), url), (atom(b"url "),)):
+            with self.subTest(references):
+                def content(*extensions):
+                    return mdat_first(video(*extensions, references=references))
+                self.check(content(), ["-p", "9:10"], content(pasp(9, 10)))
+
+    def test_font_of_timecode(self):
+        for font in b"", bytes(20), bytes(22) + b"\7Courier", bytes(20) + b"\7Courier" + bytes(3):
+            with self.subTest(font):
+                def content(*extensions):
+                    return mdat_first(video(*extensions, tail=[tref(3)]), timecode(font=font))
+                self.check(content(), ["-p", "9:10"], content(pasp(9, 10)))
 
 
 class Malformed(TestCase):

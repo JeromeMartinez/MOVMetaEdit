@@ -15,20 +15,8 @@
 //---------------------------------------------------------------------------
 void mp4_moov_trak_mdia_minf_gmhd_text::Read_Internal ()
 {
-    Chunk.trak_Index=Global->moov_trak.size()-1;
-
-    if (Global->moov_trak_mdia_minf_gmhd_text.count(Chunk.trak_Index))
-        throw exception_read_block("2 moov trak mdia minf gmhd text blocks");
-
-    Global->moov_trak_mdia_minf_gmhd_text[Chunk.trak_Index]=new global::block_moov_trak_mdia_minf_gmhd_text();
-
-    if (Chunk.Content.Size)
-        Read_Internal_ReadAllInBuffer();
-
-    Global->moov_trak_mdia_minf_gmhd_text[Chunk.trak_Index]->Text.clear();
-    Global->moov_trak_mdia_minf_gmhd_text[Chunk.trak_Index]->Text.reserve((size_t)Chunk.Content.Size);
-    for (size_t Pos=0; Pos<(size_t)Chunk.Content.Size; ++Pos)
-        Global->moov_trak_mdia_minf_gmhd_text[Chunk.trak_Index]->Text.push_back((char)Chunk.Content.Buffer[Pos]);
+    //The content of an existing track is not used, it is kept as it is
+    Read_Internal_ReadAllInBuffer();
 }
 
 //***************************************************************************

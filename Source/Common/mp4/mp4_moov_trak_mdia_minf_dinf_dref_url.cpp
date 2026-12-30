@@ -15,20 +15,8 @@
 //---------------------------------------------------------------------------
 void mp4_moov_trak_mdia_minf_dinf_dref_url::Read_Internal ()
 {
-    Chunk.trak_Index=Global->moov_trak.size()-1;
-
-    if (Global->moov_trak_mdia_minf_dinf_dref_url.count(Chunk.trak_Index))
-        throw exception_read_block("2 moov trak mdia minf dinf dref url blocks");
-
-    Global->moov_trak_mdia_minf_dinf_dref_url[Chunk.trak_Index]=new global::block_moov_trak_mdia_minf_dinf_dref_url();
-
-    if (Chunk.Content.Size<4)
-        throw exception_read_block("Can not parse moov trak mdia minf dinf dref url (too small)");
-
+    //The content of an existing track is not used, it is kept as it is
     Read_Internal_ReadAllInBuffer();
-
-    Get_B1(Global->moov_trak_mdia_minf_dinf_dref_url[Chunk.trak_Index]->Version);
-    Get_B3(Global->moov_trak_mdia_minf_dinf_dref_url[Chunk.trak_Index]->Flags);
 }
 
 //***************************************************************************

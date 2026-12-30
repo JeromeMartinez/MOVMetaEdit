@@ -15,47 +15,8 @@
 //---------------------------------------------------------------------------
 void mp4_moov_trak_mdia_minf_gmhd_tmcd_tcmi::Read_Internal ()
 {
-    Chunk.trak_Index=Global->moov_trak.size()-1;
-
-    if (Global->moov_trak_mdia_minf_gmhd_tmcd_tcmi.count(Chunk.trak_Index))
-        throw exception_read_block("2 moov trak mdia minf gmhd tmcd tcmi blocks");
-
-    Global->moov_trak_mdia_minf_gmhd_tmcd_tcmi[Chunk.trak_Index]=new global::block_moov_trak_mdia_minf_gmhd_tmcd_tcmi();
-
-    if (Chunk.Content.Size<26)
-        throw exception_read_block("Can not parse moov trak mdia minf gmhd tmcd tcmi (too small)");
-
+    //The content of an existing track is not used, it is kept as it is
     Read_Internal_ReadAllInBuffer();
-
-    Get_B1(Global->moov_trak_mdia_minf_gmhd_tmcd_tcmi[Chunk.trak_Index]->Version);
-    if (Global->moov_trak_mdia_minf_gmhd_tmcd_tcmi[Chunk.trak_Index]->Version!=0)
-        throw exception_read_block("Can not parse moov trak mdia minf gmhd tmcd tcmi (version not supported)");
-
-    Get_B3(Global->moov_trak_mdia_minf_gmhd_tmcd_tcmi[Chunk.trak_Index]->Flags);
-    Get_B2(Global->moov_trak_mdia_minf_gmhd_tmcd_tcmi[Chunk.trak_Index]->TextFont);
-    Get_B2(Global->moov_trak_mdia_minf_gmhd_tmcd_tcmi[Chunk.trak_Index]->TextFace);
-    Get_B2(Global->moov_trak_mdia_minf_gmhd_tmcd_tcmi[Chunk.trak_Index]->TextSize);
-    Get_B2(Global->moov_trak_mdia_minf_gmhd_tmcd_tcmi[Chunk.trak_Index]->Reserved);
-    Get_B2(Global->moov_trak_mdia_minf_gmhd_tmcd_tcmi[Chunk.trak_Index]->TextColorRed);
-    Get_B2(Global->moov_trak_mdia_minf_gmhd_tmcd_tcmi[Chunk.trak_Index]->TextColorGreen);
-    Get_B2(Global->moov_trak_mdia_minf_gmhd_tmcd_tcmi[Chunk.trak_Index]->TextColorBlue);
-    Get_B2(Global->moov_trak_mdia_minf_gmhd_tmcd_tcmi[Chunk.trak_Index]->BackgroundColorRed);
-    Get_B2(Global->moov_trak_mdia_minf_gmhd_tmcd_tcmi[Chunk.trak_Index]->BackgroundColorGreen);
-    Get_B2(Global->moov_trak_mdia_minf_gmhd_tmcd_tcmi[Chunk.trak_Index]->BackgroundColorBlue);
-
-    int8u FontNameSize;
-    Get_B1(FontNameSize);
-    if (Chunk.Content.Size!=25+(int64u)FontNameSize)
-        throw exception_read_block("Can not parse moov trak mdia minf gmhd tmcd tcmi (invalid size)");
-
-    Global->moov_trak_mdia_minf_gmhd_tmcd_tcmi[Chunk.trak_Index]->FontName.clear();
-    Global->moov_trak_mdia_minf_gmhd_tmcd_tcmi[Chunk.trak_Index]->FontName.reserve(FontNameSize);
-    for (int8u Pos=0; Pos<FontNameSize; ++Pos)
-    {
-        int8u Value;
-        Get_B1(Value);
-        Global->moov_trak_mdia_minf_gmhd_tmcd_tcmi[Chunk.trak_Index]->FontName.push_back((char)Value);
-    }
 }
 
 //***************************************************************************

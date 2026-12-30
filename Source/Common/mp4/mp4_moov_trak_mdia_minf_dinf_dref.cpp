@@ -15,32 +15,8 @@
 //---------------------------------------------------------------------------
 void mp4_moov_trak_mdia_minf_dinf_dref::Read_Internal ()
 {
-    Chunk.trak_Index=Global->moov_trak.size()-1;
-
-    if (Global->moov_trak_mdia_minf_dinf_dref.count(Chunk.trak_Index))
-        throw exception_read_block("2 moov trak mdia minf dinf dref blocks");
-
-    Global->moov_trak_mdia_minf_dinf_dref[Chunk.trak_Index]=new global::block_moov_trak_mdia_minf_dinf_dref();
-
-    //Reading
-    if (Chunk.Content.Size<8)
-        throw exception_read_block("Can not parse moov trak mdia minf dinf dref (too small)");
-    Chunk.Content.Before_Subs_Content_Size=8;
-    int64u Content_Size=Chunk.Content.Size;
-    Chunk.Content.Size=Chunk.Content.Before_Subs_Content_Size; // Trick to read only atom data
+    //The content of an existing track is not used, it is kept as it is
     Read_Internal_ReadAllInBuffer();
-    Chunk.Content.Size=Content_Size;
-
-    Get_B1(Global->moov_trak_mdia_minf_dinf_dref[Chunk.trak_Index]->Version);
-    if (Global->moov_trak_mdia_minf_dinf_dref[Chunk.trak_Index]->Version>0)
-          throw exception_read_block("Can not parse moov trak mdia minf dinf dref (version not supported)");
-
-    Get_B3(Global->moov_trak_mdia_minf_dinf_dref[Chunk.trak_Index]->Flags);
-    Get_B4(Global->moov_trak_mdia_minf_dinf_dref[Chunk.trak_Index]->EntryCount);
-
-    SUBS_BEGIN();
-        SUB_ELEMENT(moov_trak_mdia_minf_dinf_dref_url);
-    SUBS_END();
 }
 
 //***************************************************************************
