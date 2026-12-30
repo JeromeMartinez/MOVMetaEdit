@@ -83,7 +83,7 @@ AM_CXXFLAGS = -std=c++0x -I../../../Source
 
 AM_TESTS_FD_REDIRECT = 9>&2
 
-TESTS = test/test.sh
+TESTS = test/test.sh test/test_movmetaedit.py
 
 TESTING_DIR = test/TestingFiles
 
