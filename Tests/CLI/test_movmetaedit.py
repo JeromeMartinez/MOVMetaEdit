@@ -213,6 +213,12 @@ class TestCase(unittest.TestCase):
                          [a.data for a in root(data).all(b"mdat")])
         return result
 
+    def check_result(self, data, args, expected):
+        """Modify, then check the whole file"""
+        self.write(data)
+        self.assertEqual(self.run_cli(*args), 0, self.output)
+        self.assertEqual(self.read(), expected)
+
     def check_media_offset(self, before, after):
         """Chunk offsets are not updated by the tool so media must not move"""
         self.assertEqual([a.offset for a in root(before).all(b"mdat")],
@@ -428,6 +434,38 @@ class InsertPar(TestCase):
     def test_no_free_width_scale_still_modified(self):
         self.check(moov_first(b"", video()), ["-p", "-w"], [(WSCALE_09, [[]])],
                    code=WARNING)
+
+    def test_null_bytes_at_the_end_of_a_list(self):
+        # File was rejected if there are 8 null bytes or more
+        for size in 0, 4, 8, 12, 100:
+            with self.subTest(size=size):
+                end = bytes(size)
+
+                def track(done, par=b""):
+                    description = entry(pasp(9, 10) if done else par, end)
+                    stbl = atom(b"stbl", atom(b"stsd", struct.pack(">II", 0, 1), description, end),
+                                end)
+                    minf = atom(b"minf", atom(b"vmhd", bytes(12)), stbl, end)
+                    return atom(b"trak", tkhd(wscale=WSCALE_09 if done else WSCALE_1),
+                                atom(b"mdia", minf, end), end)
+                self.check_result(mdat_first(track(False), track(False), end), ["-p", "-w"],
+                                  mdat_first(track(True), track(True), end))
+                self.check_result(mdat_first(track(False, pasp(1, 1)), end), ["-p", "-w"],
+                                  mdat_first(track(True), end))
+                self.check_result(moov_first(free(100), track(False), end), ["-p", "-w"],
+                                  moov_first(free(84), track(True), end))
+
+    def test_null_size(self):
+        # The last atom of a list may have a null size, it is then up to the end of its parent
+        def last(content):
+            return bytes(4) + content[4:]
+        stbl = last(atom(b"stbl", last(stsd(last(entry())))))
+        minf = last(atom(b"minf", atom(b"vmhd", bytes(12)), stbl))
+        before = last(atom(b"trak", tkhd(), last(atom(b"mdia", minf))))
+        after = atom(b"trak", tkhd(), atom(b"mdia", atom(b"minf", atom(b"vmhd", bytes(12)), atom(
+            b"stbl", stsd(entry(pasp(9, 10)))))))
+        self.check_result(FTYP + MDAT + last(moov(before)), ["-p"], mdat_first(after))
+        self.check_result(moov_first(free(100), before), ["-p"], moov_first(free(84), after))
 
     def test_64_bit_atoms(self):
         # The 32-bit size was written in place of the "64-bit" marker

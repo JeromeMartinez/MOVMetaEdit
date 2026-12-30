@@ -51,7 +51,7 @@ bool atom::Parse()
     Code = BigEndian2int32u(Header + 4);
     if (TotalSize == 0)
     {
-        TotalSize = 8 + F->Size_Get() - F->Position_Get();
+        TotalSize = Up->StreamOffset + Up->TotalSize - StreamOffset; // Up to the end of the parent, e.g. null bytes at the end of a list
         HeaderSize = 8;
     }
     else if (TotalSize == 1)

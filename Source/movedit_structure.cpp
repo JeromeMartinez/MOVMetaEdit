@@ -389,9 +389,10 @@ void Structure::moov_trak_mdia_minf_stbl_stsd(atom* Up)
         IsOk = false;
         return;
     }
+    uint32_t Count = BigEndian2int32u(Up->DataContent + 4);
     Up->DataSize = 8;
 
-    for (;;)
+    for (uint32_t Pos = 0; Pos < Count; Pos++) // There may be null bytes after the last description
     {
         atom* Item = Up->Next();
         if (Item == NULL)
