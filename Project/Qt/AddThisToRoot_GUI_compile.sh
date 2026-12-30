@@ -22,7 +22,7 @@ Zen_Make()
 #############################################################################
 # MOV_MetaEdit
 if test -e Project/Qt/movmetaedit-gui.pro; then
- pushd Project/Qt
+ cd Project/Qt
  test -e Makefile && rm Makefile
  ./prepare
  if test -e Makefile; then
