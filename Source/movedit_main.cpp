@@ -25,6 +25,22 @@ using namespace nlohmann;
 
 const size_t BUFFER_SIZE_MAX = 0x10000000;
 
+// Removes "trackIndex=" from the value, Index is not changed if it is not present
+static bool SplitTrackIndex(string& Value, size_t& Index)
+{
+    size_t Equal_Pos=Value.find('=');
+    if (Equal_Pos==string::npos)
+        return true;
+
+    if (!Equal_Pos || Value.find_first_not_of("0123456789")!=Equal_Pos)
+        return false;
+    istringstream iss(Value.substr(0, Equal_Pos));
+    iss >> Index;
+    Value.erase(0, Equal_Pos+1);
+
+    return !iss.fail() && !Value.empty();
+}
+
 int main(int argc, char* argv[])
 {
     if (argc < 2)
@@ -477,39 +493,13 @@ int main(int argc, char* argv[])
                 end = lang.find(',', start);
                 string current=lang.substr(start, end!=string::npos?end-start:string::npos);
 
-                if (size_t equal_pos=current.find('=')!=string::npos)
+                if (!SplitTrackIndex(current, index) || !mp4_mdhd_LanguageCode(current, code, _ignore, _delete))
                 {
-                    if (!equal_pos || equal_pos+1==current.size())
-                    {
-                        Ok=false;
-                        break;
-                    }
-                    istringstream iss(current.substr(0, equal_pos));
-                    iss >> index;
-                    if (iss.fail())
-                    {
-                        Ok=false;
-                        break;
-                    }
-
-                    if (!mp4_mdhd_LanguageCode(current.substr(equal_pos+1, current.size()-equal_pos-1), code, _ignore, _delete))
-                    {
-                        Ok=false;
-                        break;
-                    }
-
-                    lang_New[index++]=current.substr(equal_pos+1, current.size()-equal_pos-1);
+                    Ok=false;
+                    break;
                 }
-                else
-                {
-                    if (!mp4_mdhd_LanguageCode(current, code, _ignore, _delete))
-                    {
-                        Ok=false;
-                        break;
-                    }
 
-                    lang_New[index++]=current;
-                }
+                lang_New[index++]=current;
             }
             while((start=lang.find_first_not_of(',', end))!=string::npos);
 
@@ -591,25 +581,7 @@ int main(int argc, char* argv[])
                 bool _delete;
                 vector<uint32_t> codes;
 
-                if (size_t equal_pos=current.find('=')!=string::npos)
-                {
-                    if (!equal_pos || equal_pos+1==current.size())
-                    {
-                        Ok=false;
-                        break;
-                    }
-                    istringstream iss(current.substr(0, equal_pos));
-                    iss >> index;
-                    if (iss.fail())
-                    {
-                        Ok=false;
-                        break;
-                    }
-
-                    current=current.substr(equal_pos+1, current.size()-equal_pos-1);
-                }
-
-                if (!mp4_chan_ChannelCodes(current, codes, _ignore, _delete))
+                if (!SplitTrackIndex(current, index) || !mp4_chan_ChannelCodes(current, codes, _ignore, _delete))
                 {
                     Ok=false;
                     break;
@@ -650,32 +622,12 @@ int main(int argc, char* argv[])
 
             size_t start=0, end=0, index=0;
             uint32_t code;
-            bool _ignore;
             do
             {
                 end = layout.find(',', start);
                 string current=layout.substr(start, end!=string::npos?end-start:string::npos);
 
-                if (size_t equal_pos=current.find('=')!=string::npos)
-                {
-                    if (!equal_pos || equal_pos+1==current.size())
-                    {
-                        Ok=false;
-                        break;
-                    }
-
-                    istringstream iss(current.substr(0, equal_pos));
-                    iss >> index;
-                    if (iss.fail())
-                    {
-                        Ok=false;
-                        break;
-                    }
-
-                    current=current.substr(equal_pos+1, current.size()-equal_pos-1);
-                }
-
-                if (!mp4_chan_ChannelLayoutCode(current, code))
+                if (!SplitTrackIndex(current, index) || !mp4_chan_ChannelLayoutCode(current, code))
                 {
                     Ok=false;
                     break;

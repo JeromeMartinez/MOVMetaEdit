@@ -399,6 +399,8 @@ class CommandLine(TestCase):
                               ("--timecode", "01:00:00"), ("--timecode", "01:60:00:00"),
                               ("--timecode", "01.00:00:00"), ("--timecode", "01:00:00,00"),
                               ("--languages", "xx"), ("--languages", "0="), ("--languages", "=fr"),
+                              ("--languages", "x=fr"), ("--languages", "-1=fr"),
+                              ("--languages", "1x=fr"), ("--channels", "=L"),
                               ("--channels", "L+XX"), ("--channels-layout", "XX")):
             with self.subTest(option=option, value=value):
                 self.check_refused(option, value)
@@ -845,6 +847,13 @@ class Audio(TestCase):
                 row, = self.check(before, args, self.content((0, tracks[0]), (0, tracks[1])))
                 self.assertEqual((row["Channels"], row["Tracks"][0][2]), display)
         self.check_unchanged(before, "--channels", "2=L", code=ERROR)
+
+    def test_track_index(self):
+        # Was refused if it has several digits
+        before, after = [(0, ())] * 12, [(0, ())] * 12
+        after[9], after[10], after[11] = (1, [chan(0, 1)]), (2, [chan(MONO)]), (3, ())
+        self.check(self.content(*before), ["--languages", "09=fr,10=de,it", "--channels", "9=L",
+                                           "--channels-layout", "10=Mono"], self.content(*after))
 
     def test_channels_replaced_or_deleted(self):
         before = self.content((0, [chan(STEREO)]), (0, [chan(0, 1, 2)]))
