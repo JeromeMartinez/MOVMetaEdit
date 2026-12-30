@@ -505,10 +505,7 @@ void mp4_Base::Write ()
             //if (Global->Out_Buffer_End.Data && Global->mdat->File_Offset+Global->mdat->Size+Global->Out_Buffer_End.Size<Global->In.Size_Get())
             //    Global->Out_Buffer_File_IsModified=false;
             if (Global->Out_Buffer_Begin.Size!=Global->mdat->File_Offset_Begin)
-            {
-                //throw exception_write("(Not yet implemented)"); 
-                //Global->Out_Buffer_File_IsModified=false;
-            }
+                throw exception_write("Should never happen, please contact the developper (mdat atom would be moved)");
         }
 
         if (Global->Out_Buffer_File_IsModified)
@@ -770,36 +767,34 @@ int64u mp4_Base::Block_Size_Get ()
     for (size_t Pos=0; Pos<Subs.size(); Pos++)
     {
 
-        if (Pos>0 && Pos+1<Subs.size() &&
-            Subs[Pos]->Chunk.File_In_Position < Global->mdat->File_Offset_Begin &&
+        if (Pos>0 &&
             Subs[Pos-1]->Chunk.Header.Name==Elements::moov &&
-            Subs[Pos]->Chunk.Header.Name==Elements::free)
-            Subs.erase(Subs.begin()+Pos);
-
-        if (Pos>0 && Pos<Subs.size() &&
-            Subs[Pos]->Chunk.File_In_Position <= Global->mdat->File_Offset_Begin &&
-            Subs[Pos-1]->Chunk.Header.Name==Elements::moov)
+            Subs[Pos]->Chunk.File_In_Position<Global->mdat->File_Offset_Begin &&
+            Subs[Pos]->Chunk.File_In_Position!=Size)
         {
-            //Padding if we can
-            int64u Next_Atom_Position=Subs[Pos]->Chunk.File_In_Position;
-            if (Size+8<=Next_Atom_Position)
+            //The free atoms after the moov atom are replaced by a single one having the right size
+            while (Pos+1<Subs.size() && Subs[Pos]->Chunk.Header.Name==Elements::free)
             {
-                if (Subs[Pos]->Chunk.Header.Name!=Elements::free)
-                    Subs.insert(Subs.begin()+Pos, new mp4_free(Global));
-                Subs[Pos]->Chunk.Header.Level=Subs[Pos-1]->Chunk.Header.Level;
-                Subs[Pos]->Chunk.Header.Name=Elements::free;
-                Subs[Pos]->Chunk.Content.Size=Next_Atom_Position-Size-8;
-                Subs[Pos]->Chunk.Content.Buffer=new int8u[(size_t)Subs[Pos]->Chunk.Content.Size];
-                memset(Subs[Pos]->Chunk.Content.Buffer, 0x00, (size_t)Subs[Pos]->Chunk.Content.Size);
-                Subs[Pos]->Chunk.Content.IsModified=true;
-                Subs[Pos]->Chunk.Content.Size_IsModified=true;
+                delete Subs[Pos];
+                Subs.erase(Subs.begin()+Pos);
             }
-            else if (Size<Next_Atom_Position) // no enough room for free atom
-                throw exception_write("No enough free space before mdat atom");
-            else if (Size>Next_Atom_Position) // moov atom is too big
+
+            int64u Next_Atom_Position=Subs[Pos]->Chunk.File_In_Position;
+            if (Size>Next_Atom_Position) // moov atom is too big
                 throw exception_write("moov size exceeds free space before mdat atom");
-            //else // Size == Next_Atom_Position
-            // nothing to do
+            if (Size<Next_Atom_Position)
+            {
+                if (Size+8>Next_Atom_Position) // no enough room for free atom
+                    throw exception_write("No enough free space before mdat atom");
+
+                mp4_free* Free=new mp4_free(Global);
+                Free->Chunk.Content.Size=Next_Atom_Position-Size-8;
+                Free->Chunk.Content.Buffer=new int8u[(size_t)Free->Chunk.Content.Size];
+                memset(Free->Chunk.Content.Buffer, 0x00, (size_t)Free->Chunk.Content.Size);
+                Free->Chunk.Content.IsModified=true;
+                Free->Chunk.Content.Size_IsModified=true;
+                Subs.insert(Subs.begin()+Pos, Free);
+            }
         }
 
         Size+=Subs[Pos]->Block_Size_Get();

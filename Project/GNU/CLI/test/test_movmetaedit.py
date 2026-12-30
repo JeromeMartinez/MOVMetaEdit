@@ -799,10 +799,38 @@ class Layout(TestCase):
             self.check(data(pasp(9, 10)), ["--par-delete"], data())
 
     def test_moov_before_mdat(self):
-        for size in 16, 24:
-            with self.subTest(size):
-                self.check(moov_first(free(size), video(), audio()), ["-p", "9:10"], moov_first(
-                    free(size - 16) if size > 16 else b"", video(pasp(9, 10)), audio()))
+        # Content of the free atom was not written, so mdat header was at a wrong position
+        for size in 16, 24, 25, 31, 32, 33, 100, 5000:
+            for end in b"", atom(b"wide"):
+                with self.subTest(size=size, wide=bool(end)):
+                    self.check(moov_first(free(size) + end, video(), audio()), ["-p", "9:10"],
+                               moov_first((free(size - 16) if size > 16 else b"") + end,
+                                          video(pasp(9, 10)), audio()))
+        self.check(moov_first(free(100), video(pasp(1, 1)), audio()), ["--par-delete"],
+                   moov_first(free(116), video(), audio()))
+
+    def test_free_atom_created(self):
+        for option, extension in (("--gamma-delete", gama(1)), ("--field-delete", fiel(1, 0)),
+                                  ("--clli-delete", clli(1000, 400)), ("--par-delete", pasp(1, 1)),
+                                  ("--color-delete", colr(1, 1, 1))):
+            for end in b"", atom(b"wide"):
+                with self.subTest(option, wide=bool(end)):
+                    self.check(moov_first(end, video(extension)), [option],
+                               moov_first(free(len(extension)) + end, video()))
+
+    def test_several_free_atoms(self):
+        # Only the first one was replaced
+        for sizes in (8, 8), (16, 16), (20, 30, 40), (100, 100):
+            with self.subTest(sizes):
+                padding = b"".join(free(size) for size in sizes)
+                self.check(moov_first(padding, video()), ["-p", "9:10"],
+                           moov_first(free(len(padding) - 16) if len(padding) > 16 else b"",
+                                      video(pasp(9, 10))))
+
+    def test_free_atom_not_modified(self):
+        for padding in atom(b"free", b"content"), free(8), free(8) + atom(b"free", b"content"):
+            self.check(moov_first(padding, video()), ["-w", "0.9"],
+                       moov_first(padding, video(header=tkhd(wscale=0.9))))
 
     def test_no_space_before_mdat(self):
         for padding in b"", free(8), free(15), free(17), free(23), atom(b"wide"):

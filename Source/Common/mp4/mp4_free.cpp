@@ -33,5 +33,6 @@ void mp4_free::Modify_Internal ()
 //---------------------------------------------------------------------------
 void mp4_free::Write_Internal ()
 {
+    mp4_Base::Write_Internal(Chunk.Content.Buffer, (size_t)Chunk.Content.Size);
 }
 
