@@ -121,6 +121,13 @@ def tkhd(id=1, width=720, height=480, wscale=1, version=0, flags=15, duration=10
                      version=version, flags=flags)
 
 
+def elst(*entries, version=0):
+    """entries: duration, media time, rate"""
+    return full_atom(b"elst", struct.pack(">I", len(entries)), *[
+        struct.pack(">IiI" if version == 0 else ">QqI", duration, time, rate << 16)
+        for duration, time, rate in entries], version=version)
+
+
 def mdhd(language=0, version=0, timescale=FRAME_RATE * 1000, duration=10000):
     times = struct.pack(">IIII" if version == 0 else ">QQIQ", 1, 2, timescale, duration)
     return full_atom(b"mdhd", times, struct.pack(">HH", language, 0), version=version)
@@ -154,8 +161,8 @@ def stbl(description, samples=10, duration=1000, sample_size=10, offset=0):
 
 
 def trak(kind, media_header, sample_table, *tail, id, header=None, language=0, media=None,
-         name=b"Handler", pascal=True, elst=((10000, 0, 0x10000),)):
-    return atom(b"trak", header or tkhd(id), atom(b"edts", table(b"elst", *elst)),
+         name=b"Handler", pascal=True, edits=None):
+    return atom(b"trak", header or tkhd(id), atom(b"edts", edits or elst((10000, 0, 1))),
                 atom(b"mdia", mdhd(language) if media is None else media,
                      hdlr(b"mhlr", kind, name, pascal),
                      atom(b"minf", media_header, hdlr(b"dhlr", b"url ", name, pascal),
@@ -1266,6 +1273,13 @@ class Layout(TestCase):
                 (content(atom(b"test")), ["-p", "9:10"], content(pasp(9, 10), atom(b"test")))):
             with self.subTest(args):
                 self.check(before, args, after)
+
+    def test_edit_list(self):
+        # Files with version 1 were refused
+        for edits in (elst((5000, -1, 1), (5000, 1000, 1)), elst((10000, 0, 1), version=1),
+                      elst((5000, -1, 1), (2 ** 33, 2 ** 33, 1), version=1)):
+            self.check(mdat_first(video(edits=edits)), ["-p", "9:10"],
+                       mdat_first(video(pasp(9, 10), edits=edits)))
 
     def test_same_size(self):
         self.check(moov_first(b"", video(pasp(1, 1))), ["-p", "9:10", "-w", "0.9"],

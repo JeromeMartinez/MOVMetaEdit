@@ -489,8 +489,8 @@ public:
         {
             struct entry
             {
-                int32u TrackDuration;
-                int32s MediaTime;
+                int64u TrackDuration;
+                int64s MediaTime;
                 int16s MediaRateInteger;
                 int16u MediaRateFraction;
 

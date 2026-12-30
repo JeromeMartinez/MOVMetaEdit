@@ -36,21 +36,31 @@ void mp4_moov_trak_edts_elst::Read_Internal ()
     Global->moov_trak_edts_elst[Chunk.trak_Index]->NumberOfEntries=EntryCount;
     Global->moov_trak_edts_elst[Chunk.trak_Index]->Entries.reserve(EntryCount);
 
-    if (Global->moov_trak_edts_elst[Chunk.trak_Index]->Version!=0)
+    if (Global->moov_trak_edts_elst[Chunk.trak_Index]->Version>1)
         throw exception_read_block("Can not parse moov trak edts elst (version not supported)");
 
     for (int32u Pos=0; Pos<EntryCount; Pos++)
     {
-        int32u MediaTimeU;
+        int32u TrackDuration32, MediaTime32;
+        int64u MediaTime64;
         int16u MediaRateIntegerU;
 
         Global->moov_trak_edts_elst[Chunk.trak_Index]->Entries.push_back(global::block_moov_trak_edts_elst::entry());
-        Get_B4(Global->moov_trak_edts_elst[Chunk.trak_Index]->Entries.back().TrackDuration);
-        Get_B4(MediaTimeU);
+        if (Global->moov_trak_edts_elst[Chunk.trak_Index]->Version==0)
+        {
+            Get_B4(TrackDuration32);
+            Get_B4(MediaTime32);
+            Global->moov_trak_edts_elst[Chunk.trak_Index]->Entries.back().TrackDuration=TrackDuration32;
+            Global->moov_trak_edts_elst[Chunk.trak_Index]->Entries.back().MediaTime=(int32s)MediaTime32;
+        }
+        else
+        {
+            Get_B8(Global->moov_trak_edts_elst[Chunk.trak_Index]->Entries.back().TrackDuration);
+            Get_B8(MediaTime64);
+            Global->moov_trak_edts_elst[Chunk.trak_Index]->Entries.back().MediaTime=(int64s)MediaTime64;
+        }
         Get_B2(MediaRateIntegerU);
         Get_B2(Global->moov_trak_edts_elst[Chunk.trak_Index]->Entries.back().MediaRateFraction);
-
-        Global->moov_trak_edts_elst[Chunk.trak_Index]->Entries.back().MediaTime=(int32s)MediaTimeU;
         Global->moov_trak_edts_elst[Chunk.trak_Index]->Entries.back().MediaRateInteger=(int16s)MediaRateIntegerU;
     }
 }
@@ -72,11 +82,12 @@ void mp4_moov_trak_edts_elst::Modify_Internal()
     }
 
     int32u EntryCount=(int32u)Global->moov_trak_edts_elst[Chunk.trak_Index]->Entries.size();
+    bool Is64Bit=Global->moov_trak_edts_elst[Chunk.trak_Index]->Version!=0;
 
     if (Chunk.Content.Buffer)
         delete[] Chunk.Content.Buffer;
     Chunk.Content.Buffer_Offset=0;
-    Chunk.Content.Size=4+4+(int64u)EntryCount*12; //Version+Flags, EntryCount, entries (12 bytes each)
+    Chunk.Content.Size=4+4+(int64u)EntryCount*(Is64Bit?20:12); //Version+Flags, EntryCount, entries (12 or 20 bytes each)
     Chunk.Content.Buffer=new int8u[Chunk.Content.Size];
 
     Put_B1(Global->moov_trak_edts_elst[Chunk.trak_Index]->Version);
@@ -85,8 +96,16 @@ void mp4_moov_trak_edts_elst::Modify_Internal()
 
     for (int32u Pos=0; Pos<EntryCount; Pos++)
     {
-        Put_B4(Global->moov_trak_edts_elst[Chunk.trak_Index]->Entries[Pos].TrackDuration);
-        Put_B4((int32u)Global->moov_trak_edts_elst[Chunk.trak_Index]->Entries[Pos].MediaTime);
+        if (Is64Bit)
+        {
+            Put_B8(Global->moov_trak_edts_elst[Chunk.trak_Index]->Entries[Pos].TrackDuration);
+            Put_B8((int64u)Global->moov_trak_edts_elst[Chunk.trak_Index]->Entries[Pos].MediaTime);
+        }
+        else
+        {
+            Put_B4((int32u)Global->moov_trak_edts_elst[Chunk.trak_Index]->Entries[Pos].TrackDuration);
+            Put_B4((int32u)Global->moov_trak_edts_elst[Chunk.trak_Index]->Entries[Pos].MediaTime);
+        }
         Put_B2((int16u)Global->moov_trak_edts_elst[Chunk.trak_Index]->Entries[Pos].MediaRateInteger);
         Put_B2(Global->moov_trak_edts_elst[Chunk.trak_Index]->Entries[Pos].MediaRateFraction);
     }
