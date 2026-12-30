@@ -578,6 +578,21 @@ private slots:
     }
 
     //---------------------------------------------------------------------------
+    // Only modified files are displayed in bold
+    void Modified()
+    {
+        const QString File_1 = Write("ABCD1234567.mov"), File_2 = Write("ABCD7654321.mov");
+        Core C;
+        C.Open_Files(Dir->path());
+        QVERIFY(C.Save_File(File_2));
+        TableWidget Table(0);
+        Table.Setup(&C);
+        Table.Update_Table();
+        QVERIFY(Table.item(Row(Table, File_1), 0)->font().bold());
+        QVERIFY(!Table.item(Row(Table, File_2), 0)->font().bold());
+    }
+
+    //---------------------------------------------------------------------------
     // Names differ by the case or by the end only
     void Similar_Names()
     {

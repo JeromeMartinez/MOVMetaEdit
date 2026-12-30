@@ -291,7 +291,6 @@ void TableWidget::Set_Display(int Row, bool Valid, bool Modified, bool ValueVali
 void TableWidget::Update_Table()
 {
     size_t Valid = 0;
-    bool Modified = false;
 
     SortingLocker Locker(this);
 
@@ -343,8 +342,7 @@ void TableWidget::Update_Table()
         setItem(Row, REGISTRY_COLUMN, Registry);
         setItem(Row, VALUE_COLUMN, Value);
 
-        if (It->MetaData.AdIDValid &&(It->MetaData.AdIDRegistry != It->Previous.AdIDRegistry || It->MetaData.AdIDValue != It->Previous.AdIDValue))
-            Modified = true;
+        bool Modified = It->MetaData.AdIDValid && (It->MetaData.AdIDRegistry != It->Previous.AdIDRegistry || It->MetaData.AdIDValue != It->Previous.AdIDValue);
 
         if (It->Valid)
             Valid++;
