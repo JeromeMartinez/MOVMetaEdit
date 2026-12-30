@@ -265,6 +265,17 @@ class Display(TestCase):
             self.assertTrue(opened, trace)
             self.assertFalse([l for l in opened if "O_RDONLY" not in l])
 
+    def test_no_video(self):
+        # Was not in the summary
+        for data in mdat_first(audio()), mdat_first():
+            self.check_unchanged(data, "-p", "-w", code=0)
+            self.assertEqual(self.rows(), [["test.mov", "Yes", "", "", "", "", ""]])
+        for name, track in ("a", audio()), ("b", video()), ("c", audio()):
+            self.write(mdat_first(track), "d/%s.mov" % name)
+        self.assertEqual(self.run_cli(name="d"), 0, self.output)
+        self.assertEqual([(r[0], r[4]) for r in self.rows()],
+                         [("a.mov", ""), ("b.mov", "720"), ("c.mov", "")])
+
     def test_long_par(self):
         # Used to print spaces forever
         self.check_unchanged(mdat_first(video(entry(pasp(1000, 1001)))), code=0)

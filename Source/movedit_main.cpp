@@ -335,6 +335,13 @@ int main(int argc, char* argv[])
             List.push_back(*Item);
             Rows.push_back(string("|") + Ok + "|" + Row.str());
         }
+
+            // No video track
+            if (List.empty() || List.back() != *Item)
+            {
+                List.push_back(*Item);
+                Rows.push_back("|Yes|     | |     |       | |");
+            }
         }
         else
         {
