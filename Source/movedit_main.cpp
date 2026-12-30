@@ -7,6 +7,7 @@
 #include "movedit_structure.h"
 
 #include <locale.h>
+#include <algorithm>
 #include <iostream>
 #include <iomanip>
 #include <sstream>
@@ -162,29 +163,183 @@ int main(int argc, char* argv[])
     cout << endl;
 
     ZtringList ListAll = Dir::GetAllFileNames(argv[1]);
-    ZtringList List; // Only files with a corresponding item in Structures
+    sort(ListAll.begin(), ListAll.end());
+    ListAll.erase(unique(ListAll.begin(), ListAll.end()), ListAll.end()); // Same name may be provided several times
     ZtringList ListReadError;
     if (ListAll.empty() && !Dir::Exists(argv[1]))
         ListReadError.push_back(argv[1]);
-    std::vector<Structure*> Structures;
+
+    ZtringList List; // Name of the file of each item of Rows
+    vector<string> Rows; // Summary, displayed at the end because the names of all files are needed
+    ZtringList ListNotDetected;
+    ZtringList ListNotCorrected;
+    ZtringList ListOpenError;
+    ZtringList ListSeekError;
+    ZtringList ListWritingError;
     for (ZtringList::iterator Item = ListAll.begin(); Item != ListAll.end(); Item++)
     {
-        File F;
+        // Each file is parsed just before being modified, it may have just been modified with another name (e.g. a symbolic link)
+        File F_Parsed;
         cout << "Parsing " << Item->To_Local() << std::endl;
-        if (F.Open(*Item, File::Access_Read))
-        {
-
-            Structure* S = new Structure(&F, *Item);
-            S->Parse();
-            Structures.push_back(S);
-            List.push_back(*Item);
-
-            F.Close();
-        }
-        else
+        if (!F_Parsed.Open(*Item, File::Access_Read))
         {
             cout << " Can not open file " << endl;
             ListReadError.push_back(*Item);
+            continue;
+        }
+        Structure S(&F_Parsed, *Item);
+        S.Parse();
+        F_Parsed.Close();
+
+        if (S.IsOk)
+        {
+            for (std::vector<Structure::track_struct>::iterator Track = S.Tracks.begin(); Track != S.Tracks.end(); Track++)
+                if (Track->IsVideo)
+                    for (std::vector<Structure::track_struct::video_struct>::iterator Video = Track->Videos.begin(); Video != Track->Videos.end(); Video++)
+        {
+            stringstream Row;
+            Row << "|";
+
+            // Test if must be modified
+            char pasp_ToModify = ' ';
+            char wscale_ToModify = ' ';
+            if (Track->Width == 720 && (Track->Height == 480 || Track->Height == 486 || Track->Height == 576 || Track->Height == 1080))
+            {
+                if (par_h_New && !(Video->pasp.h == 9 && Video->pasp.v == 10))
+                    pasp_ToModify = 'Y';
+                if (wscale_New && Track->WidthScale && !(Track->WidthScale >= wscale_New*0.999 && Track->WidthScale <= wscale_New*1.001))
+                    wscale_ToModify = 'Y';
+
+                if (pasp_ToModify == 'Y')
+                {
+                    if (!Video->pasp.IsPresent && !S.pasp_Insert_IsPossible(*Video))
+                    {
+                        pasp_ToModify = 'N';
+                        AddFile(ListNotCorrected, S.Name);
+                    }
+                }
+
+                if (pasp_ToModify != ' ' || wscale_ToModify != ' ')
+                {
+                    if (pasp_ToModify == 'N')
+                        Row << " No|";
+                    else
+                        Row << "Mod|";
+                }
+                else
+                    Row << "Yes|";
+            }
+            else
+            {
+                Row << "Yes|";
+            }
+
+            // OK
+            File F;
+            if ((pasp_ToModify == 'Y' || wscale_ToModify == 'Y') && !simulate)
+            {
+                File::access_t Access = File::Access_Write;
+                if (pasp_ToModify == 'Y' && !Video->pasp.IsPresent)
+                    Access = File::Access_Read_Write;
+                if (!F.Open(S.Name, Access))
+                {
+                    AddFile(ListOpenError, S.Name);
+                    if (pasp_ToModify == 'Y')
+                        pasp_ToModify = 'N';
+                    if (wscale_ToModify == 'Y')
+                        wscale_ToModify = 'N';
+                }
+            }
+
+            // PAR
+            if (Video->pasp.IsPresent)
+            {
+                stringstream Temp;
+                Temp << Video->pasp.h << ":" << Video->pasp.v;
+                Row << setw(5) << Temp.str();
+            }
+            else
+                Row << "     ";
+            Row << "|";
+            if (pasp_ToModify == 'Y')
+            {
+                if (Video->pasp.IsPresent)
+                {
+                    if (!simulate)
+                    {
+                        uint8_t Buffer[8];
+                        int32u2BigEndian(Buffer, par_h_New);
+                        int32u2BigEndian(Buffer + 4, par_v_New);
+                        if (!WriteAt(F, Video->pasp.Offset, Buffer, 8))
+                        {
+                            pasp_ToModify = 'N';
+                            AddFile(ListWritingError, S.Name);
+                        }
+                    }
+                }
+                else if (simulate || pasp_Insert(F, S, *Video, par_h_New, par_v_New))
+                {
+                    // Next modifications in the same file depend on this one, also when simulating
+                    S.pasp_Insert_Update(*Video, par_h_New, par_v_New);
+                }
+                else
+                {
+                    pasp_ToModify = 'N';
+                    AddFile(ListWritingError, S.Name);
+                }
+            }
+            Row << pasp_ToModify;
+            Row << "|";
+
+            // Width
+            if (Track->Width)
+            {
+                Row << setw(5) << Track->Width;
+            }
+            else
+                Row << "     ";
+            Row << "|";
+
+            // w-scale
+            if (Track->WidthScale)
+            {
+                Row << setprecision(3) << fixed << setw(7) << Track->WidthScale;
+                Row << "|";
+                if (wscale_ToModify == 'Y' && !simulate)
+                {
+                    if (F.GoTo(Track->WidthScalePos))
+                    {
+                        uint16_t Before = 0;
+                        uint16_t After = (uint16_t)float64_int64s(0.9 * 0x10000);
+                        uint8_t Buffer[4];
+                        int16u2BigEndian(Buffer, Before);
+                        int16u2BigEndian(Buffer + 2, After);
+                        if (!WriteAt(F, Track->WidthScalePos, Buffer, 4))
+                        {
+                            wscale_ToModify = 'N';
+                            AddFile(ListWritingError, S.Name);
+                        }
+                    }
+                    else
+                    {
+                        wscale_ToModify = 'N';
+                        AddFile(ListSeekError, S.Name);
+                    }
+                }
+                Row << wscale_ToModify;
+            }
+            else
+                Row << "       | ";
+            Row << "|";
+            List.push_back(*Item);
+            Rows.push_back(Row.str());
+        }
+        }
+        else
+        {
+            AddFile(ListNotDetected, S.Name);
+            List.push_back(*Item);
+            Rows.push_back("|   |     | |     |       | |");
         }
     }
 
@@ -222,168 +377,8 @@ int main(int argc, char* argv[])
     cout << "w-scale = (old) width scale of the picture" << endl;
     cout << "w-scale|M = w-scale will be modified ('Y')" << endl;
     cout << FileNameFake << "| OK|  PAR|M|Width|w-scale|M|" << endl;
-    ZtringList::iterator ItemName = List.begin();
-    ZtringList ListNotDetected;
-    ZtringList ListNotCorrected;
-    ZtringList ListOpenError;
-    ZtringList ListSeekError;
-    ZtringList ListWritingError;
-    for (std::vector<Structure*>::iterator Item = Structures.begin(); Item != Structures.end(); Item++)
-    {
-        // Name
-        string Name = ItemName->To_Local();
-        Name.append(Max - ItemName->size(), ' '); // Name may have more bytes than characters
-
-        if ((*Item)->IsOk)
-        {
-            for (std::vector<Structure::track_struct>::iterator Track = (*Item)->Tracks.begin(); Track != (*Item)->Tracks.end(); Track++)
-                if (Track->IsVideo)
-                    for (std::vector<Structure::track_struct::video_struct>::iterator Video = Track->Videos.begin(); Video != Track->Videos.end(); Video++)
-        {
-            // Name
-            cout << Name << "|";
-
-            // Test if must be modified
-            char pasp_ToModify = ' ';
-            char wscale_ToModify = ' ';
-            if (Track->Width == 720 && (Track->Height == 480 || Track->Height == 486 || Track->Height == 576 || Track->Height == 1080))
-            {
-                if (par_h_New && !(Video->pasp.h == 9 && Video->pasp.v == 10))
-                    pasp_ToModify = 'Y';
-                if (wscale_New && Track->WidthScale && !(Track->WidthScale >= wscale_New*0.999 && Track->WidthScale <= wscale_New*1.001))
-                    wscale_ToModify = 'Y';
-
-                if (pasp_ToModify == 'Y')
-                {
-                    if (!Video->pasp.IsPresent && !(*Item)->pasp_Insert_IsPossible(*Video))
-                    {
-                        pasp_ToModify = 'N';
-                        AddFile(ListNotCorrected, (*Item)->Name);
-                    }
-                }
-
-                if (pasp_ToModify != ' ' || wscale_ToModify != ' ')
-                {
-                    if (pasp_ToModify == 'N')
-                        cout << " No|";
-                    else
-                        cout << "Mod|";
-                }
-                else
-                    cout << "Yes|";
-            }
-            else
-            {
-                cout << "Yes|";
-            }
-
-            // OK
-            File F;
-            if ((pasp_ToModify == 'Y' || wscale_ToModify == 'Y') && !simulate)
-            {
-                File::access_t Access = File::Access_Write;
-                if (pasp_ToModify == 'Y' && !Video->pasp.IsPresent)
-                    Access = File::Access_Read_Write;
-                if (!F.Open((*Item)->Name, Access))
-                {
-                    AddFile(ListOpenError, (*Item)->Name);
-                    if (pasp_ToModify == 'Y')
-                        pasp_ToModify = 'N';
-                    if (wscale_ToModify == 'Y')
-                        wscale_ToModify = 'N';
-                }
-            }
-
-            // PAR
-            if (Video->pasp.IsPresent)
-            {
-                stringstream Temp;
-                Temp << Video->pasp.h << ":" << Video->pasp.v;
-                cout << setw(5) << Temp.str();
-            }
-            else
-                cout << "     ";
-            cout << "|";
-            if (pasp_ToModify == 'Y')
-            {
-                if (Video->pasp.IsPresent)
-                {
-                    if (!simulate)
-                    {
-                        uint8_t Buffer[8];
-                        int32u2BigEndian(Buffer, par_h_New);
-                        int32u2BigEndian(Buffer + 4, par_v_New);
-                        if (!WriteAt(F, Video->pasp.Offset, Buffer, 8))
-                        {
-                            pasp_ToModify = 'N';
-                            AddFile(ListWritingError, (*Item)->Name);
-                        }
-                    }
-                }
-                else if (simulate || pasp_Insert(F, **Item, *Video, par_h_New, par_v_New))
-                {
-                    // Next modifications in the same file depend on this one, also when simulating
-                    (*Item)->pasp_Insert_Update(*Video, par_h_New, par_v_New);
-                }
-                else
-                {
-                    pasp_ToModify = 'N';
-                    AddFile(ListWritingError, (*Item)->Name);
-                }
-            }
-            cout << pasp_ToModify;
-            cout << "|";
-
-            // Width
-            if (Track->Width)
-            {
-                cout << setw(5) << Track->Width;
-            }
-            else
-                cout << "     ";
-            cout << "|";
-
-            // w-scale
-            if (Track->WidthScale)
-            {
-                cout << setprecision(3) << fixed << setw(7) << Track->WidthScale;
-                cout << "|";
-                if (wscale_ToModify == 'Y' && !simulate)
-                {
-                    if (F.GoTo(Track->WidthScalePos))
-                    {
-                        uint16_t Before = 0;
-                        uint16_t After = (uint16_t)float64_int64s(0.9 * 0x10000);
-                        uint8_t Buffer[4];
-                        int16u2BigEndian(Buffer, Before);
-                        int16u2BigEndian(Buffer + 2, After);
-                        if (!WriteAt(F, Track->WidthScalePos, Buffer, 4))
-                        {
-                            wscale_ToModify = 'N';
-                            AddFile(ListWritingError, (*Item)->Name);
-                        }
-                    }
-                    else
-                    {
-                        wscale_ToModify = 'N';
-                        AddFile(ListSeekError, (*Item)->Name);
-                    }
-                }
-                cout << wscale_ToModify;
-            }
-            else
-                cout << "       | ";
-            cout << "|" << endl;
-        }
-        }
-        else
-        {
-            AddFile(ListNotDetected, (*Item)->Name);
-            cout << Name << "|   |     | |     |       | |" << endl;
-        }
-
-        ItemName++;
-    }
+    for (size_t i = 0; i < Rows.size(); i++)
+        cout << List[i].To_Local() << string(Max - List[i].size(), ' ') << Rows[i] << endl; // Name may have more bytes than characters
 
     if (!ListReadError.empty())
     {

@@ -177,7 +177,8 @@ class TestCase(unittest.TestCase):
         # Output goes to a file with a limited size, against infinite loops
         with tempfile.TemporaryFile() as out:
             process = subprocess.run(
-                ["sh", "-c", 'ulimit -f 2048; ulimit -v 4000000 2>/dev/null; exec "$@"',
+                ["sh", "-c", "ulimit -f 2048; ulimit -n 64; ulimit -v 4000000 2>/dev/null;"
+                 'exec "$@"',
                  "sh", BINARY, name, *args]
                 if not os.environ.get("MOVMETAEDIT_NO_LIMIT")
                 else [BINARY, name, *args],
@@ -486,6 +487,51 @@ class InsertParSeveral(TestCase):
                                     code=WARNING)
                 self.check_media_offset(data, result)
                 self.assertEqual(self.rows(), simulated)
+
+
+class SeveralNames(TestCase):
+    """A file having several names in the parsed directory must be modified only once,
+    next modifications were done with obsolete positions"""
+
+    def check_names(self, create, codes=(0,)):
+        track = video(after_stsd=atom(b"stts", bytes(range(200))))
+        for data in mdat_first(track), moov_first(free(100), track):
+            with self.subTest(first=root(data).subs[1].code):
+                shutil.rmtree(self.path("d"), ignore_errors=True)
+                self.write(data)
+                self.assertEqual(self.run_cli("-p", "-w"), 0, self.output)
+                expected = self.read()
+
+                self.write(data, "d/a.mov")
+                create()
+                self.assertIn(self.run_cli("-p", "-w", name="d"), codes, self.output)
+                self.assertEqual(self.read("d/a.mov"), expected)
+                rows = self.rows()
+                self.assertGreater(len(rows), 1)
+                self.assertEqual(rows[0], ["a.mov", "Mod", "", "Y", "720", "1.000", "Y"])
+                for row in rows[1:]:
+                    self.assertEqual(row[1:], ["Yes", "9:10", "", "720", "0.900", ""])
+
+    def test_symbolic_link(self):
+        self.check_names(lambda: os.symlink("a.mov", self.path("d/b.mov")))
+
+    def test_hard_link(self):
+        self.check_names(lambda: os.link(self.path("d/a.mov"), self.path("d/b.mov")))
+
+    def test_directory_loop(self):
+        # The system may refuse to follow the last levels
+        self.check_names(lambda: os.symlink(".", self.path("d/loop")), codes=(0, ERROR))
+
+    def test_file_listed_once_with_invalid_name(self):
+        # If a name is not valid UTF-8, ZenLib provides the other files several times
+        self.write(mdat_first(video()), "d/a.mov")
+        try:
+            open(os.path.join(os.fsencode(self.path("d")), b"\xe9.mov"), "wb").close()
+        except OSError:
+            self.skipTest("not supported by the file system")
+        self.assertIn(self.run_cli("-p", name="d"), (0, WARNING), self.output)
+        self.assertEqual(tracks(self.read("d/a.mov")), [(WSCALE_1, [[(9, 10)]])])
+        self.assertEqual(self.output.count("a.mov|"), 1)
 
 
 class Malformed(TestCase):
