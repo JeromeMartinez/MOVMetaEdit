@@ -951,6 +951,16 @@ class Layout(TestCase):
                 with self.subTest(size=size, wide=bool(wide)):
                     self.check_unchanged(moov_first(free(size) + wide, video()))
 
+    def test_atom_up_to_the_end_of_the_file(self):
+        # Was refused, the size of the last atom may be 0
+        for before, expected in (
+                (mdat_first(video(), audio()), mdat_first(video(pasp(9, 10)), audio())),
+                (moov_first(free(100), video()), moov_first(free(84), video(pasp(9, 10))))):
+            last = root(before).subs[-1].offset
+            before = before[:last] + bytes(4) + before[last + 4:]
+            self.check(before, ["-p", "9:10"], expected)
+            self.check_unchanged(before)
+
     def test_bytes_after_last_atom(self):
         # Were lost or replaced, or the file was refused if there are 8 null bytes or more
         def content(*extensions, layout=(), language=0, clean=(8, 6)):

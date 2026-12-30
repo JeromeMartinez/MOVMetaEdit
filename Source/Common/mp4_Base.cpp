@@ -184,6 +184,13 @@ bool mp4_Base::Read_Header (block &NewChunk)
         Global->In.GoTo(Position);
         return false;
     }
+    if (!NewChunk.Content.Size && !Chunk.Header.Level)
+    {
+        //Up to the end of the file
+        NewChunk.Content.Size = Global->File_Size - (Global->In.Position_Get() - 8);
+        if (NewChunk.Content.Size>0xFFFFFFFF)
+            throw exception_read_block("atom without size and bigger than 4 GB not supported");
+    }
     if (NewChunk.Content.Size == 1)
     {
         //64-bit size
