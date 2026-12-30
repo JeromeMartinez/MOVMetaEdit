@@ -4,11 +4,15 @@
 *  be found in the License.html file in the root of the source tree.
 */
 
-#include "movedit_structure.h"
-
-#ifndef _WIN32
+#ifdef _WIN32
+#include <windows.h>
+#include <shellapi.h>
+#else
 #include <langinfo.h>
 #endif
+
+#include "movedit_structure.h"
+
 #include <locale.h>
 #include <math.h>
 #include <string.h>
@@ -95,6 +99,25 @@ static bool pasp_Insert(File &F, const Structure &S, const Structure::track_stru
     return true;
 }
 
+// Path from the command line
+static Ztring Path_Get(const char* Arg)
+{
+#ifdef _WIN32
+    // Arg has only the characters of the local code page
+    int Count;
+    LPWSTR* Args = CommandLineToArgvW(GetCommandLineW(), &Count);
+    if (Args)
+    {
+        Ztring Path;
+        if (Count > 1)
+            Path.From_Unicode(Args[1]);
+        LocalFree(Args);
+        return Path;
+    }
+#endif
+    return Ztring(Arg);
+}
+
 int main(int argc, char* argv[])
 {
 #ifndef _WIN32
@@ -170,12 +193,13 @@ int main(int argc, char* argv[])
     cout << endl;
     cout << endl;
 
-    ZtringList ListAll = Dir::GetAllFileNames(argv[1]);
+    Ztring Path = Path_Get(argv[1]);
+    ZtringList ListAll = Dir::GetAllFileNames(Path);
     sort(ListAll.begin(), ListAll.end());
     ListAll.erase(unique(ListAll.begin(), ListAll.end()), ListAll.end()); // Same name may be provided several times
     ZtringList ListReadError;
-    if (ListAll.empty() && !Dir::Exists(argv[1]))
-        ListReadError.push_back(argv[1]);
+    if (ListAll.empty() && !Dir::Exists(Path))
+        ListReadError.push_back(Path);
 
     ZtringList List; // Name of the file of each item of Rows
     vector<string> Rows; // Summary, displayed at the end because the names of all files are needed
