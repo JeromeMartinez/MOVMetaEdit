@@ -188,7 +188,7 @@ bool Core::Save_File(const QString& FileName)
     Update("gama", Old.gama, New.gama);
     Update("clap", Old.clap, New.clap);
     Update("chan", Old.chan, New.chan);
-    if (New.mdcv_primaries != Old.mdcv_primaries)
+    if (New.mdcv_primaries != Old.mdcv_primaries || (New.mdcv_primaries.isEmpty() && New.mdcv_luminance != Old.mdcv_luminance)) // Primaries are needed for the luminance
     {
         if (New.mdcv_primaries.isEmpty() && New.mdcv_luminance.isEmpty())
             Ok &= H->Remove("mdcv");
@@ -201,8 +201,8 @@ bool Core::Save_File(const QString& FileName)
     {
         if (New.mdcv_primaries.isEmpty() && New.mdcv_luminance.isEmpty())
             Ok &= H->Remove("mdcv");
-        else if (New.mdcv_primaries.isEmpty())
-            Ok &= H->Set("luminance", "-1,-1");
+        else if (New.mdcv_luminance.isEmpty())
+            Ok &= H->Set("luminance", "0,0");
         else
             Ok &= H->Set("luminance", New.mdcv_luminance.toStdString());
     }

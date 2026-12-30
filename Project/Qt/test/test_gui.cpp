@@ -437,7 +437,9 @@ private slots:
         const QString L = "1000.0000,0.0050", L0 = "0.0000,0.0000";
         QTest::newRow("both") << "" << "" << P << L << P << L;
         QTest::newRow("only primaries") << "" << "" << P << "" << P << L0;
+        QTest::newRow("only luminance") << "" << "" << "" << L << P0 << L;
         QTest::newRow("remove primaries") << P << L << "" << L << P0 << L;
+        QTest::newRow("remove luminance") << P << L << P << "" << P << L0;
         QTest::newRow("remove both") << P << L << "" << "" << "" << "";
     }
 
