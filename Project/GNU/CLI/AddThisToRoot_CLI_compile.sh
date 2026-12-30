@@ -37,15 +37,15 @@ if test -e ZenLib/Project/GNU/Library/configure; then
             echo ZenLib compiled
         else
             echo Problem while compiling ZenLib
-            exit
+            exit 1
         fi
     else
         echo Problem while configuring ZenLib
-        exit
+        exit 1
     fi
 else
     echo ZenLib directory is not found
-    exit
+    exit 1
 fi
 cd $Home
 
@@ -63,15 +63,15 @@ if test -e MOV_MetaEdit/Project/GNU/CLI/configure; then
    echo MOV_MetaEdit compiled
   else
    echo Problem while compiling MOV_MetaEdit
-   exit
+   exit 1
   fi
  else
   echo Problem while configuring MOV_MetaEdit
-  exit
+  exit 1
  fi
 else
  echo MOV_MetaEdit directory is not found
- exit
+ exit 1
 fi
 cd $Home
 
