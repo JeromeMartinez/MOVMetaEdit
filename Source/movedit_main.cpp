@@ -18,7 +18,8 @@ using namespace ZenLib;
 static bool WriteAt(File &F, uint64_t Offset, const uint8_t* Buffer, size_t Buffer_Size)
 {
     return F.GoTo(Offset)
-        && F.Write(Buffer, Buffer_Size) == Buffer_Size;
+        && F.Write(Buffer, Buffer_Size) == Buffer_Size
+        && F.GoTo(Offset); // Data may be buffered, write errors (e.g. disk full) are visible only after a flush
 }
 
 // Insert a pasp atom, S.pasp_Insert_IsPossible() must be true
@@ -37,6 +38,13 @@ static bool pasp_Insert(File &F, const Structure &S, const Structure::track_stru
     {
         if (!F.GoTo(Video.pasp.Offset) || F.Read(&Content[Structure::pasp_Size], ToMove_Size) != ToMove_Size)
             return false;
+    }
+
+    // Extend the file before any other modification, so the file is not corrupted if the disk is full
+    if (!S.pasp_Insert_UsesFree() && !WriteAt(F, S.FileSize, &Content[ToMove_Size], Structure::pasp_Size))
+    {
+        F.Truncate(S.FileSize);
+        return false;
     }
 
     // Free, if there is something remaining
@@ -348,7 +356,7 @@ int main(int argc, char* argv[])
                         uint8_t Buffer[4];
                         int16u2BigEndian(Buffer, Before);
                         int16u2BigEndian(Buffer + 2, After);
-                        if (F.Write(Buffer, 4) != 4)
+                        if (!WriteAt(F, Track->WidthScalePos, Buffer, 4))
                         {
                             wscale_ToModify = 'N';
                             ListWritingError.push_back((*Item)->Name);
