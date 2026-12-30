@@ -1380,7 +1380,7 @@ void TechTableWidget::Setup(Core *C)
 //---------------------------------------------------------------------------
 void TechTableWidget::Set_Display(int Row, bool Valid)
 {
-   if(Row > this->rowCount())
+    if(Row < 0 || Row >= this->rowCount())
         return;
 
     QString FileName = item(Row, FILE_COLUMN)->data(Qt::EditRole).toString();

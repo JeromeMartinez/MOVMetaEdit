@@ -1054,6 +1054,26 @@ private slots:
             QCOMPARE(Menu_Pos, Mouse_Global);
         }
     }
+
+    //---------------------------------------------------------------------------
+    void Out_Of_Range()
+    {
+        const QString File = Write("test.mov");
+        Core C;
+        C.Open_Files(File);
+        TableWidget Table_1(0);
+        Table_1.Setup(&C);
+        Table_1.Update_Table();
+        TechTableWidget Table_2(0);
+        Table_2.Setup(&C);
+        Table_2.Update_Table();
+        const int Rows[] = { -1, 1, 2 };
+        for (int Pos = 0; Pos < 3; Pos++)
+        {
+            Table_1.Set_Display(Rows[Pos], true, true, true);
+            Table_2.Set_Display(Rows[Pos], true);
+        }
+    }
 };
 
 //***************************************************************************

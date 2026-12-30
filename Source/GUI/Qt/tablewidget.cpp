@@ -245,7 +245,7 @@ void TableWidget::Setup(Core *C)
 //---------------------------------------------------------------------------
 void TableWidget::Set_Display(int Row, bool Valid, bool Modified, bool ValueValid)
 {
-    if(Row > this->rowCount())
+    if(Row < 0 || Row >= this->rowCount())
         return;
 
     if (!Valid)
