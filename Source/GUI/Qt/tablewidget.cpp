@@ -267,6 +267,10 @@ void TableWidget::Update_Table()
     //Get opened files
     FileList* Files = C->Get_Files();
 
+    //Rows must not be moved when their cells are modified
+    const bool Sorting = isSortingEnabled();
+    setSortingEnabled(false);
+
     //Get displayed entries
     QStringList Entries;
     for(int Row = rowCount() - 1; Row >= 0; Row--)
@@ -302,6 +306,8 @@ void TableWidget::Update_Table()
             Set_Modified(rowCount() - 1, It->Modified);
         }
     }
+
+    setSortingEnabled(Sorting);
 }
 
 //---------------------------------------------------------------------------

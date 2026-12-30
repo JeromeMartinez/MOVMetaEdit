@@ -17,6 +17,48 @@ static const char* const FILE_2 = "/tmp/other.mov";
 static const char* const FILE_3 = "/tmp/WXYZ1234567.mov";
 
 //---------------------------------------------------------------------------
+// Compare the content of the table with the opened files, return the first difference
+static QString Difference(TableWidget& Table, Core& C)
+{
+    FileList Files = *C.Get_Files();
+    if(Table.rowCount() != Files.size())
+        return QString("%1 rows").arg(Table.rowCount());
+
+    for(int Row = 0; Row < Table.rowCount(); Row++)
+    {
+        for(int Col = 0; Col < Table.columnCount(); Col++)
+            if(!Table.item(Row, Col))
+                return QString("Row %1 has no item in column %2").arg(Row).arg(Col);
+
+        QString Name = Table.item(Row, FILE_COLUMN)->text();
+        if(!Files.contains(Name))
+            return QString("Row %1 has an unexpected file: ").arg(Row) + Name;
+        File Current = Files.take(Name);
+
+        QString Registry = Table.item(Row, REGISTRY_COLUMN)->text();
+        QString Value = Table.item(Row, VALUE_COLUMN)->text();
+        if(!Current.MetaData.contains(Registry) || Current.MetaData.value(Registry) != Value)
+            return Name + " has a wrong value: " + Registry + "=" + Value;
+
+        for(int Col = 0; Col < Table.columnCount(); Col++)
+            if(Table.item(Row, Col)->font().bold() != Current.Modified)
+                return Name + QString(" has a wrong state in column %1").arg(Col);
+
+        if(Row && Table.isSortingEnabled())
+        {
+            int Col = Table.horizontalHeader()->sortIndicatorSection();
+            bool Ascending = Table.horizontalHeader()->sortIndicatorOrder() == Qt::AscendingOrder;
+            QString Previous = Table.item(Row - 1, Col)->text();
+            QString Next = Table.item(Row, Col)->text();
+            if(Ascending ? Previous > Next : Previous < Next)
+                return QString("Row %1 is not sorted").arg(Row);
+        }
+    }
+
+    return QString();
+}
+
+//---------------------------------------------------------------------------
 class ComboBoxDelegate_Public : public ComboBoxDelegate
 {
 public:
@@ -101,6 +143,56 @@ private slots:
         Table.Update_Table();
         QCOMPARE(Table.rowCount(), 1);
         QCOMPARE(Table.item(0, FILE_COLUMN)->text(), QString(FILE_2));
+    }
+
+    void Table_Sorted_data()
+    {
+        QTest::addColumn<int>("Column");
+        QTest::addColumn<int>("Order");
+
+        QTest::newRow("file name, ascending") << (int)FILE_COLUMN << (int)Qt::AscendingOrder;
+        QTest::newRow("file name, descending") << (int)FILE_COLUMN << (int)Qt::DescendingOrder;
+        QTest::newRow("registry, ascending") << (int)REGISTRY_COLUMN << (int)Qt::AscendingOrder;
+        QTest::newRow("registry, descending") << (int)REGISTRY_COLUMN << (int)Qt::DescendingOrder;
+        QTest::newRow("value, ascending") << (int)VALUE_COLUMN << (int)Qt::AscendingOrder;
+        QTest::newRow("value, descending") << (int)VALUE_COLUMN << (int)Qt::DescendingOrder;
+    }
+
+    // Cells of new files were set in the wrong rows
+    void Table_Sorted()
+    {
+        QFETCH(int, Column);
+        QFETCH(int, Order);
+
+        Core C;
+        TableWidget Table(0);
+        Table.Setup(&C);
+        Table.setSortingEnabled(true);
+        Table.sortByColumn(Column, (Qt::SortOrder)Order);
+
+        C.Dummy_Handler(FILE_1);
+        C.Dummy_Handler(FILE_2);
+        Table.Update_Table();
+        QCOMPARE(Difference(Table, C), QString());
+
+        C.Dummy_Handler(FILE_3);
+        C.Dummy_Handler("/tmp/AAAA1234567.mov");
+        C.Dummy_Handler("/a.mov");
+        C.Dummy_Handler("/z.mov");
+        (*C.Get_Files())[FILE_1].Modified = false;
+        (*C.Get_Files())[FILE_2].Modified = true;
+        Table.Update_Table();
+        QCOMPARE(Difference(Table, C), QString());
+
+        C.Get_Files()->remove(FILE_1);
+        C.Get_Files()->remove("/a.mov");
+        C.Dummy_Handler("/tmp/BBBB1234567.mov");
+        Table.Update_Table();
+        QCOMPARE(Difference(Table, C), QString());
+
+        QVERIFY(Table.isSortingEnabled());
+        QCOMPARE(Table.horizontalHeader()->sortIndicatorSection(), Column);
+        QCOMPARE((int)Table.horizontalHeader()->sortIndicatorOrder(), Order);
     }
 
     // Row just after the last one was accepted
