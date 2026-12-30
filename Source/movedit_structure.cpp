@@ -306,6 +306,8 @@ void Structure::moov_trak_mdia(atom* Up)
 
 void Structure::moov_trak_mdia_minf(atom* Up)
 {
+    atom* stbl = NULL;
+
     for (;;)
     {
         atom* Item = Up->Next();
@@ -319,11 +321,15 @@ void Structure::moov_trak_mdia_minf(atom* Up)
 
         switch (Item->Code)
         {
-            case Element::stbl: moov_trak_mdia_minf_stbl(Item); break;
+            case Element::stbl: stbl = Item; break;
             case Element::vmhd: moov_trak_mdia_minf_vmhd(Item); break;
             default:;
         }
     }
+
+    // At the end because vmhd is needed and may be after stbl
+    if (stbl)
+        moov_trak_mdia_minf_stbl(stbl);
 }
 
 void Structure::moov_trak_mdia_minf_stbl(atom* Up)
