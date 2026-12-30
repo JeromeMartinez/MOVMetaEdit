@@ -7,6 +7,7 @@
 #include "movedit_structure.h"
 
 #include <locale.h>
+#include <math.h>
 #include <algorithm>
 #include <iostream>
 #include <iomanip>
@@ -207,7 +208,7 @@ int main(int argc, char* argv[])
             {
                 if (par_h_New && !(Video->pasp.h == 9 && Video->pasp.v == 10))
                     pasp_ToModify = 'Y';
-                if (wscale_New && Track->WidthScale && !(Track->WidthScale >= wscale_New*0.999 && Track->WidthScale <= wscale_New*1.001))
+                if (wscale_New && Track->WidthScale && !(fabs(Track->WidthScale) >= wscale_New*0.999 && fabs(Track->WidthScale) <= wscale_New*1.001))
                     wscale_ToModify = 'Y';
 
                 if (pasp_ToModify == 'Y')
@@ -298,11 +299,8 @@ int main(int argc, char* argv[])
                 {
                     if (F.GoTo(Track->WidthScalePos))
                     {
-                        uint16_t Before = 0;
-                        uint16_t After = (uint16_t)float64_int64s(0.9 * 0x10000);
                         uint8_t Buffer[4];
-                        int16u2BigEndian(Buffer, Before);
-                        int16u2BigEndian(Buffer + 2, After);
+                        int32u2BigEndian(Buffer, (uint32_t)float64_int64s((Track->WidthScale < 0 ? -wscale_New : wscale_New) * 0x10000)); // Sign is kept, else the picture is no more mirrored
                         if (!WriteAt(F, Track->WidthScalePos, Buffer, 4))
                         {
                             HasError = true;

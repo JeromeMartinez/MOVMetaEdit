@@ -278,11 +278,9 @@ void Structure::moov_trak_tkhd(atom* Up)
     uint16_t Height_Temp = BigEndian2int16u(Up->DataContent + ExtraBytes + 0x50);
     if (Width_Temp && Height_Temp > 20) // Test if it is video
     {
-            double WidthScale_BeforeComma = (double)BigEndian2int16u(Up->DataContent + ExtraBytes + 0x28);
-            double WidthScale_AfterComma = (double)BigEndian2int16u(Up->DataContent + ExtraBytes + 0x2A);
             Track->Width = Width_Temp;
             Track->Height = Height_Temp;
-            Track->WidthScale = WidthScale_BeforeComma + WidthScale_AfterComma / 65536;
+            Track->WidthScale = (double)(int32_t)BigEndian2int32u(Up->DataContent + ExtraBytes + 0x28) / 0x10000; // Negative if the picture is mirrored
             Track->WidthScalePos = Up->StreamOffset + Up->HeaderSize + ExtraBytes + 0x28;
 
             cout << " Width = " << Track->Width << ", Height = " << Track->Height << ", Width scale = " << setprecision(3) << fixed << setw(7) << Track->WidthScale << endl;

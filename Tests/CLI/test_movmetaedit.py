@@ -354,6 +354,20 @@ class WidthScale(TestCase):
         self.check_unchanged(data, "-w", code=0)
         self.assertEqual(self.rows()[0][1], "Yes")
 
+    def test_negative(self):
+        # Mirrored video: was displayed as 65535, and no more mirrored after the modification
+        def content(wscale):
+            return mdat_first(video(tkhd_atom=tkhd(wscale=wscale)))
+        self.check_result(content(0xFFFF0000), ["-w"], content(0xFFFF199A))
+        self.assertEqual(self.rows()[0][1:], ["Mod", "", "", "720", "-1.000", "Y"])
+        self.check_unchanged(self.read(), "-w", code=0)
+        self.assertEqual(self.rows()[0][1:], ["Yes", "", "", "720", "-0.900", ""])
+
+    def test_null(self):
+        # Rotated video: was reported as modified
+        self.check_unchanged(mdat_first(video(tkhd_atom=tkhd(wscale=0))), "-w", code=0)
+        self.assertEqual(self.rows()[0][1:], ["Yes", "", "", "720", "", ""])
+
     def test_other_dimensions(self):
         data = mdat_first(video(tkhd_atom=tkhd(1920, 1080)))
         self.check_unchanged(data, "-w", "-p", code=0)
