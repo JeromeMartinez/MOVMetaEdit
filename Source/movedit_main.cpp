@@ -156,6 +156,9 @@ int main(int argc, char* argv[])
 
     ZtringList ListAll = Dir::GetAllFileNames(argv[1]);
     ZtringList List; // Only files with a corresponding item in Structures
+    ZtringList ListReadError;
+    if (ListAll.empty() && !Dir::Exists(argv[1]))
+        ListReadError.push_back(argv[1]);
     std::vector<Structure*> Structures;
     for (ZtringList::iterator Item = ListAll.begin(); Item != ListAll.end(); Item++)
     {
@@ -172,7 +175,10 @@ int main(int argc, char* argv[])
             F.Close();
         }
         else
+        {
             cout << " Can not open file " << endl;
+            ListReadError.push_back(*Item);
+        }
     }
 
     // Removing common data in file name
@@ -372,6 +378,14 @@ int main(int argc, char* argv[])
         ItemName++;
     }
 
+    if (!ListReadError.empty())
+    {
+        cout << endl;
+        cout << "Error, unable to open these files for reading:" << endl;
+        for (ZtringList::iterator Item = ListReadError.begin(); Item != ListReadError.end(); Item++)
+            cout << Item->To_Local() << endl;
+    }
+
     if (!ListNotDetected.empty())
     {
         cout << endl;
@@ -412,7 +426,7 @@ int main(int argc, char* argv[])
             cout << Item->To_Local() << endl;
     }
 
-    if (!ListOpenError.empty() || !ListSeekError.empty() || !ListWritingError.empty())
+    if (!ListReadError.empty() || !ListOpenError.empty() || !ListSeekError.empty() || !ListWritingError.empty())
         return -2; //Error
     if (!ListNotDetected.empty() || !ListNotCorrected.empty())
         return -1; //Warning
