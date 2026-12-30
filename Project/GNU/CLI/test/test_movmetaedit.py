@@ -381,7 +381,8 @@ class CommandLine(TestCase):
                            mdat_first(video(header=tkhd(wscale=0.9))))
 
     def test_missing_value(self):
-        for option in ("--par", "-w", "--clean", "--color", "--timecode", "--from", "--adid"):
+        for option in ("--par", "-w", "--clean", "--color", "--timecode", "--from", "--adid",
+                       "--languages", "--channels", "--channels-layout"):  # Last ones were a crash
             with self.subTest(option):
                 self.write(mdat_first(video()))
                 self.assertEqual(self.run_cli("test.mov", option, names=()), ERROR, self.output)

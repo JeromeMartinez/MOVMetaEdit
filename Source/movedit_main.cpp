@@ -459,6 +459,12 @@ int main(int argc, char* argv[])
               || Ztring(argv[argp]) == __T("--languages")
               || Ztring(argv[argp]) == __T("--language"))
         {
+            if (argp+1>=argc)
+            {
+                cout << "Languages value is missing" << endl;
+                return ReturnValue_ERROR;
+            }
+
             bool Ok=true;
             string lang(argv[argp + 1]);
 
@@ -567,6 +573,12 @@ int main(int argc, char* argv[])
                || (Ztring(argv[argp]) == __T("-channels-label")
                || Ztring(argv[argp]) == __T("--channels-label")))
         {
+            if (argp+1>=argc)
+            {
+                cout << "Channels value is missing" << endl;
+                return ReturnValue_ERROR;
+            }
+
             bool Ok=true;
             string chan(argv[argp + 1]);
 
@@ -627,6 +639,12 @@ int main(int argc, char* argv[])
         else if ((Ztring(argv[argp]) == __T("-channels-layout")
                || Ztring(argv[argp]) == __T("--channels-layout")))
         {
+            if (argp+1>=argc)
+            {
+                cout << "Channels layout value is missing" << endl;
+                return ReturnValue_ERROR;
+            }
+
             bool Ok=true;
             string layout(argv[argp + 1]);
 
