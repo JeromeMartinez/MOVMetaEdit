@@ -2075,8 +2075,8 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
         double x1=0, y1=0, x2=0, y2=0, x3=0, y3=0, wp_x=0, wp_y=0, luminance_min=0, luminance_max=0, max_cll=-1, max_fall=-1;
 
         tfsxml_string tfsxml_priv, tfsxml_priv_backup, result;
-        tfsxml_init(&tfsxml_priv, (const void*)Value.c_str(), Value.size());
-        if (tfsxml_last_named(&tfsxml_priv, &result, "DolbyLabsMDF") || tfsxml_enter(&tfsxml_priv) ||
+        if (tfsxml_init(&tfsxml_priv, (const void*)Value.c_str(), (int)Value.size()) ||
+            tfsxml_last_named(&tfsxml_priv, &result, "DolbyLabsMDF") || tfsxml_enter(&tfsxml_priv) ||
             tfsxml_last_named(&tfsxml_priv, &result, "Outputs") || tfsxml_enter(&tfsxml_priv) ||
             tfsxml_last_named(&tfsxml_priv, &result, "Output") || tfsxml_enter(&tfsxml_priv) ||
             tfsxml_last_named(&tfsxml_priv, &result, "Video") || tfsxml_enter(&tfsxml_priv) ||

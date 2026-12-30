@@ -815,6 +815,17 @@ class HdrMetadata(TestCase):
                 self.assertEqual(self.run_cli("--from", "test.xml", "--from-id", "8"), ERROR,
                                  self.output)
 
+    def test_not_xml(self):
+        # Was a crash, or a success without any modification if the file is empty
+        for data in b"not XML", b"", b"   ", bytes(100):
+            for args in [], ["--from-id", "7"]:
+                with self.subTest(data=data, args=args):
+                    self.write(data, "test.xml")
+                    self.write(mdat_first(video()))
+                    self.assertEqual(self.run_cli("--from", "test.xml", *args), ERROR, self.output)
+                    self.assertEqual(self.read(), mdat_first(video()))
+                    self.assertNotIn("Parsing", self.output)
+
 
 class Audio(TestCase):
     def content(self, *tracks):

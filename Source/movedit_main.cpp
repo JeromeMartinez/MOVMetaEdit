@@ -427,11 +427,19 @@ int main(int argc, char* argv[])
                 if (F.Read(Buffer, FileSize) < FileSize)
                 {
                     F.Close();
+                    delete[] Buffer;
                     cout << "Can not read file " << argv[argp + 1] << endl;
                     return ReturnValue_ERROR;
                 }
                 hdr_data_from_xml_New = string((char*)Buffer, FileSize);
                 delete[] Buffer;
+
+                tfsxml_string tfsxml_priv;
+                if (tfsxml_init(&tfsxml_priv, (const void*)hdr_data_from_xml_New.c_str(), (int)hdr_data_from_xml_New.size()))
+                {
+                    cout << "Can not understand file " << argv[argp + 1] << ", it must be a XML file" << endl;
+                    return ReturnValue_ERROR;
+                }
             }
             else
             {
@@ -717,8 +725,8 @@ int main(int argc, char* argv[])
     {
         bool display_found = false;
         tfsxml_string tfsxml_priv, result;
-        tfsxml_init(&tfsxml_priv, (const void *)hdr_data_from_xml_New.c_str(), hdr_data_from_xml_New.size());
-        if (!tfsxml_last_named(&tfsxml_priv, &result, "DolbyLabsMDF") && !tfsxml_enter(&tfsxml_priv) &&
+        if (!tfsxml_init(&tfsxml_priv, (const void *)hdr_data_from_xml_New.c_str(), (int)hdr_data_from_xml_New.size()) &&
+            !tfsxml_last_named(&tfsxml_priv, &result, "DolbyLabsMDF") && !tfsxml_enter(&tfsxml_priv) &&
             !tfsxml_last_named(&tfsxml_priv, &result, "Outputs") && !tfsxml_enter(&tfsxml_priv) &&
             !tfsxml_last_named(&tfsxml_priv, &result, "Output") && !tfsxml_enter(&tfsxml_priv) &&
             !tfsxml_last_named(&tfsxml_priv, &result, "Video") && !tfsxml_enter(&tfsxml_priv) &&
