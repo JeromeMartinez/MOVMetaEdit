@@ -331,6 +331,34 @@ private slots:
         QVERIFY(Table->rowCount() > 0);
     }
 
+    // Files from the command line were ignored
+    void Open_Files()
+    {
+        QTemporaryDir Dir;
+        const QString Path = QDir(Dir.path()).canonicalPath();
+        QStringList Names;
+        Names << "a.mov" << "b c#%20.mov" << QString::fromUtf8("d/\xC3\xA9.mov") << "d/e.mov";
+        QVERIFY(QDir(Path).mkdir("d"));
+        for(int Pos = 0; Pos < Names.size(); Pos++)
+        {
+            QFile F(Path + "/" + Names[Pos]);
+            QVERIFY(F.open(QIODevice::WriteOnly));
+        }
+
+        const QString Current = QDir::currentPath();
+        QVERIFY(QDir::setCurrent(Path));
+        MainWindow Window;
+        Window.Open_Files(QStringList() << "a.mov" << "./a.mov" << Path + "/a.mov" // Same file
+            << QUrl::fromLocalFile(Path + "/" + Names[1]).toString(QUrl::FullyEncoded) << "d" << "missing.mov");
+        QVERIFY(QDir::setCurrent(Current));
+
+        TableWidget* Table = Window.findChild<TableWidget*>();
+        QVERIFY(Table);
+        QCOMPARE(Table->rowCount(), Names.size());
+        for(int Pos = 0; Pos < Names.size(); Pos++)
+            QVERIFY(Row(*Table, Path + "/" + Names[Pos]) >= 0);
+    }
+
     void Help()
     {
         MainWindow Window;

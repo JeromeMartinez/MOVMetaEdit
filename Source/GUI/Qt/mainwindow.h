@@ -9,6 +9,7 @@
 
 #include <QTableWidgetItem>
 #include <QMainWindow>
+#include <QStringList>
 #include <QMenu>
 
 #include "core.h"
@@ -24,6 +25,9 @@ class MainWindow : public QMainWindow
 public:
     explicit MainWindow(QWidget* Parent = 0);
     ~MainWindow();
+
+    // Open files or directories from the command line
+    void Open_Files(const QStringList& Names);
 
 private:
     void dragEnterEvent(QDragEnterEvent* Event);
