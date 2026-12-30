@@ -813,6 +813,21 @@ int64u stts_TotalSampleDuration(const vector<mp4_Base::global::block_moov_trak_m
     return TotalDuration;
 }
 
+//---------------------------------------------------------------------------
+// Index of the timecode track referenced by the first video track, (size_t)-1 if there is none
+size_t tref_tmcd_trak_Index(const mp4_Base::global* Global)
+{
+    map<size_t, mp4_Base::global::block_moov_trak_tref_tmcd*>::const_iterator tref=Global->moov_trak_tref_tmcd.find(Global->moov_trak_FirstVideoIndex);
+    if (tref==Global->moov_trak_tref_tmcd.end())
+        return (size_t)-1;
+
+    for (map<size_t, mp4_Base::global::block_moov_trak_tkhd*>::const_iterator tkhd=Global->moov_trak_tkhd.begin(); tkhd!=Global->moov_trak_tkhd.end(); ++tkhd)
+        if (tkhd->second->TrackID==tref->second->TrackID && tkhd->first<Global->moov_trak.size() && Global->moov_trak[tkhd->first]->IsTimeCode)
+            return tkhd->first;
+
+    return (size_t)-1;
+}
+
 //***************************************************************************
 // Constructor/Destructor
 //***************************************************************************
@@ -959,6 +974,7 @@ bool mp4_Handler::Save()
                 size_t NewChunkPos=Chunks->Subs[Pos]->Insert_Internal(Elements::moov_trak);
                 if (NewChunkPos>=Chunks->Subs[Pos]->Subs.size())
                     break;
+                Chunks->Global->moov_trak.back()->IsTimeCode=true;
 
                 // tkhd
                 mp4_Base::global::block_moov_trak_tkhd* tkhd=Chunks->Global->moov_trak_tkhd[(size_t)-1];
@@ -1131,7 +1147,7 @@ bool mp4_Handler::Save()
         {
             if (Chunks->Subs[Pos]->Chunk.Header.Name==Elements::moov)
             {
-                size_t TimeCodeTrack_Index=Chunks->Global->moov_trak_tref_tmcd[Chunks->Global->moov_trak_FirstVideoIndex]->TrackID-1;
+                size_t TimeCodeTrack_Index=tref_tmcd_trak_Index(Chunks->Global);
                 for (size_t Pos2=0; Pos2<Chunks->Subs[Pos]->Subs.size(); Pos2++)
                 {
                     if (Chunks->Subs[Pos]->Subs[Pos2]->Chunk.Header.Name==Elements::moov_trak)
@@ -1631,7 +1647,7 @@ string mp4_Handler::Get(const string &Field)
             if (Chunks->Global->moov_trak_tref_tmcd.find(FirstVideoIndex)==Chunks->Global->moov_trak_tref_tmcd.end())
                 return "Present";
 
-            size_t TimeCodeTrack_Index=Chunks->Global->moov_trak_tref_tmcd[FirstVideoIndex]->TrackID-1;
+            size_t TimeCodeTrack_Index=tref_tmcd_trak_Index(Chunks->Global);
 
             if (Chunks->Global->moov_trak_mdia_minf_stbl_stsd_tmcd.find(TimeCodeTrack_Index)==Chunks->Global->moov_trak_mdia_minf_stbl_stsd_tmcd.end())
                 return "Present";
@@ -2310,9 +2326,9 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
 
         if (Chunks->Global->moov_trak_tref_tmcd.find(Chunks->Global->moov_trak_FirstVideoIndex)!=Chunks->Global->moov_trak_tref_tmcd.end())
         {
-            TimeCodeTrack_Index=Chunks->Global->moov_trak_tref_tmcd[Chunks->Global->moov_trak_FirstVideoIndex]->TrackID-1;
+            TimeCodeTrack_Index=tref_tmcd_trak_Index(Chunks->Global);
 
-            if (Chunks->Global->moov_trak.size()<=TimeCodeTrack_Index || !Chunks->Global->moov_trak[TimeCodeTrack_Index]->IsTimeCode)
+            if (TimeCodeTrack_Index==(size_t)-1)
             {
                 PerFile_Error << "Cannot set tmcd; invalid timecode track referenced in tref box";
                 return false;

@@ -1002,24 +1002,41 @@ class Audio(TestCase):
 
 
 class Timecode(TestCase):
-    def content(self, number, flags=0, tail=b""):
-        track = timecode(3, len(FTYP) + 8 + 100, description=tmcd(flags))
-        return (FTYP + atom(b"mdat", MEDIA[:-4], struct.pack(">I", number)) +
-                moov(video(tail=[tref(3)]), audio(), track) + tail)
+    def track(self, id=3, **kwargs):
+        return timecode(id, len(FTYP) + 8 + len(MEDIA) - 4, description=tmcd(**kwargs))
+
+    def content(self, number, *tracks):
+        """The frame number is at the end of the media"""
+        return FTYP + atom(b"mdat", MEDIA[:-4], struct.pack(">I", number)) + moov(
+            *tracks or (video(tail=[tref(3)]), audio(), self.track()))
+
+    def check_timecode(self, timecode, before, after):
+        """before and after: frame number and optional tracks"""
+        row, = self.check(self.content(*before), ["--timecode", timecode], self.content(*after))
+        self.assertEqual((row["TimeCode"], row["TimeCode M"]), (timecode, "Y"))
 
     def test_display(self):
-        for number, flags, display in ((0, 0, "00:00:00:00"), (90000, 0, "01:00:00:00"),
-                                       (90000 * 23 + 59 * 1500 + 59 * 25 + 24, 0, "23:59:59:24")):
+        for number, display in ((0, "00:00:00:00"), (90000, "01:00:00:00"),
+                                (90000 * 23 + 59 * 1500 + 59 * 25 + 24, "23:59:59:24")):
             with self.subTest(display):
-                row, = self.check_unchanged(self.content(number, flags))
+                row, = self.check_unchanged(self.content(number))
                 self.assertEqual((row["TimeCode"], row["TimeCode M"]), (display, ""))
         row, = self.check_unchanged(mdat_first(video(), audio()))
         self.assertEqual(row["TimeCode"], "")
 
     def test_modify(self):
-        row, = self.check(self.content(0), ["--timecode", "01:02:03:04"],
-                          self.content(3723 * FRAME_RATE + 4))
-        self.assertEqual((row["TimeCode"], row["TimeCode M"]), ("01:02:03:04", "Y"))
+        self.check_timecode("01:02:03:04", (0,), (3723 * FRAME_RATE + 4,))
+
+    def test_track_id(self):
+        # Was found only if the ID is the position of the track
+        for tracks in ((video(id=10, tail=[tref(12)]), audio(id=11), self.track(12)),
+                       (self.track(3), video(id=1, tail=[tref(3)]), audio(id=2)),
+                       (timecode(2), self.track(1), video(id=3, tail=[tref(1)]))):
+            self.check_timecode("01:02:03:04", (0, *tracks), (3723 * FRAME_RATE + 4, *tracks))
+        self.write(mdat_first(video(), audio()))
+        for args in ("--timecode", "01:02:03:04"), ():
+            self.assertEqual(self.run_cli(*args), OK, self.output)
+            self.assertEqual(self.rows()[0]["TimeCode"], "01:02:03:04")
 
     def test_invalid_frame_number(self):
         row, = self.check_unchanged(self.content(0), "--timecode", "01:00:00:25", code=ERROR)
