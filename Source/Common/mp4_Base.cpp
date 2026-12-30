@@ -153,29 +153,41 @@ void mp4_Base::Read (block &Chunk_In)
 }
 
 //---------------------------------------------------------------------------
+static bool IsNull_UpToTheEnd (File &F)
+{
+    int8u Temp[32768];
+    while (size_t Size=F.Read(Temp, sizeof(Temp)))
+        for (size_t Pos=0; Pos<Size; Pos++)
+            if (Temp[Pos])
+                return false;
+    return true;
+}
+
+//---------------------------------------------------------------------------
 bool mp4_Base::Read_Header (block &NewChunk)
 {
     int8u Temp[8];
 
-    //Atom size
-    if (Global->In.Position_Get() + 4>Chunk.File_In_Position + Chunk.Header.Size + Chunk.Content.Size)
+    //Atom size and name
+    if (Global->In.Position_Get() + 8>Chunk.File_In_Position + Chunk.Header.Size + Chunk.Content.Size)
         throw exception_valid("small");
-    if (Global->In.Read(Temp, 4)<4)
+    if (Global->In.Read(Temp, 8)<8)
         throw exception_read();
     NewChunk.Content.Size = BigEndian2int32u(Temp);
-    if (NewChunk.Content.Size<8 && NewChunk.Content.Size != 1)
+    NewChunk.Header.Name = CC4(Temp + 4);
+    if (!NewChunk.Content.Size && !NewChunk.Header.Name)
     {
-        throw exception_valid("invalid atom size");
+        //Null bytes after the last atom
+        int64u Position = Global->In.Position_Get() - 8;
+        if (!Chunk.Header.Level && !IsNull_UpToTheEnd(Global->In)) //Offsets of the content after such bytes are unknown
+            throw exception_valid("invalid atom size");
+        Global->In.GoTo(Position);
+        return false;
     }
-    if (Global->In.Position_Get() - 4 + NewChunk.Content.Size>Chunk.File_In_Position + Chunk.Header.Size + Chunk.Content.Size)
+    if (NewChunk.Content.Size<8 && NewChunk.Content.Size != 1)
+        throw exception_valid("invalid atom size");
+    if (Global->In.Position_Get() - 8 + NewChunk.Content.Size>Chunk.File_In_Position + Chunk.Header.Size + Chunk.Content.Size)
         throw exception_valid("truncated");
-
-    //Atom name
-    if (Global->In.Position_Get()>Chunk.File_In_Position + Chunk.Header.Size + Chunk.Content.Size)
-        throw exception_valid("small");
-    if (Global->In.Read(Temp, 4)<4)
-        throw exception_read();
-    NewChunk.Header.Name = CC4(Temp);
 
     if (NewChunk.Content.Size == 1)
     {
@@ -237,6 +249,22 @@ void mp4_Base::Read_Internal_ReadAllInBuffer ()
     Chunk.Content.Buffer_Offset=0;
 }
 
+//---------------------------------------------------------------------------
+void mp4_Base::Read_Internal_AfterSubs ()
+{
+    //What is not an atom at the end, e.g. null bytes, is kept
+    int64u End=Chunk.File_In_Position+Chunk.Header.Size+Chunk.Content.Size;
+    if (Global->In.Position_Get()>=End)
+        return;
+    Chunk.Content.After_Subs_File_Position=Global->In.Position_Get();
+    Chunk.Content.After_Subs_Content_Size=End-Chunk.Content.After_Subs_File_Position;
+
+    //Empty atom
+    int8u Temp[8];
+    if (Chunk.Content.After_Subs_Content_Size==8 && Global->In.Read(Temp, 8)==8 && BigEndian2int32u(Temp)==8)
+        Chunk.Content.After_Subs_Name=CC4(Temp+4);
+}
+
 //***************************************************************************
 // Modify
 //***************************************************************************
@@ -270,6 +298,8 @@ void mp4_Base::Modify_Internal_Subs (int32u Chunk_Name_1, int32u Chunk_Name_2, i
                 Chunk.Content.IsRemovable=true;
             return; //Inserting is not supported
         }
+        if (Chunk.Content.After_Subs_Name==Chunk_Name_1)
+            Chunk.Content.After_Subs_Content_Size=0; //The empty atom is replaced
         Chunk.Content.IsModified=true;
         Chunk.Content.Size_IsModified=true;
     }
@@ -386,9 +416,8 @@ void mp4_Base::Write ()
     //Content
     if (Chunk.Content.IsModified)
     {
-        if (!Subs.empty())
+        if (!Subs.empty() || Chunk.Content.Before_Subs_Content_Size || Chunk.Content.After_Subs_Content_Size)
         {
-
             if (Chunk.Content.Before_Subs_Content_Size)
             {
                 int64u Content_Size=Chunk.Content.Size;
@@ -411,31 +440,7 @@ void mp4_Base::Write ()
             }
 
             if (Chunk.Content.After_Subs_Content_Size)
-            {
-                int64u Content_Size=Chunk.Content.Size;
-                Chunk.Content.Size=Chunk.Content.After_Subs_Content_Size;
-                Write_Internal();
-                Chunk.Content.Size=Content_Size;
-            }
-
-        }
-        else if (Chunk.Content.Before_Subs_Content_Size || Chunk.Content.After_Subs_Content_Size)
-        {
-            if (Chunk.Content.Before_Subs_Content_Size)
-            {
-                int64u Content_Size=Chunk.Content.Size;
-                Chunk.Content.Size=Chunk.Content.Before_Subs_Content_Size;
-                Write_Internal();
-                Chunk.Content.Size=Content_Size;
-            }
-
-            if (Chunk.Content.After_Subs_Content_Size)
-            {
-                int64u Content_Size=Chunk.Content.Size;
-                Chunk.Content.Size=Chunk.Content.After_Subs_Content_Size;
-                Write_Internal();
-                Chunk.Content.Size=Content_Size;
-            }
+                Write_Copy(Chunk.Content.After_Subs_File_Position, Chunk.Content.After_Subs_Content_Size);
         }
         else
             Write_Internal();
@@ -646,31 +651,33 @@ void mp4_Base::Read_Internal ()
 //---------------------------------------------------------------------------
 void mp4_Base::Write_Internal ()
 {
-    Global->In.GoTo(Chunk.File_In_Position+Chunk.Header.Size);
-    
-    int8u Temp[32768];
-    while(Global->In.Position_Get()<Chunk.File_In_Position+Chunk.Header.Size+Chunk.Content.Size)
-    {
-        //Reading
-        size_t Temp_Offset=0;
-        while(Temp_Offset<32768)
-        {
-            size_t BytesRead=Global->In.Read(Temp+Temp_Offset, (Chunk.File_In_Position+Chunk.Header.Size+Chunk.Content.Size-Global->In.Position_Get()>32768)?32768:(size_t)(Chunk.File_In_Position+Chunk.Header.Size+Chunk.Content.Size-Global->In.Position_Get()));
-            if (BytesRead==0)
-                break; //Read is finished
-            Global->CS.Enter();
-            Global->Progress=(float)Global->In.Position_Get()/Global->In.Size_Get();
-            if (Global->Canceling)
-            {
-                Global->CS.Leave();
-                throw exception_canceled();
-            }
-            Global->CS.Leave();
-            //SleeperThread::msleep(20);
-            Temp_Offset+=BytesRead;
-        }
+    Write_Copy(Chunk.File_In_Position+Chunk.Header.Size, Chunk.Content.Size);
+}
 
-        Write_Internal(Temp, Temp_Offset);
+//---------------------------------------------------------------------------
+void mp4_Base::Write_Copy (int64u File_Position, int64u Size)
+{
+    Global->In.GoTo(File_Position);
+
+    int8u Temp[32768];
+    while (Size)
+    {
+        size_t BytesRead=Global->In.Read(Temp, Size>sizeof(Temp)?sizeof(Temp):(size_t)Size);
+        if (BytesRead==0)
+            throw exception_read(); //The file is smaller than expected
+        File_Position+=BytesRead;
+        Size-=BytesRead;
+
+        Global->CS.Enter();
+        Global->Progress=(float)File_Position/Global->File_Size;
+        if (Global->Canceling)
+        {
+            Global->CS.Leave();
+            throw exception_canceled();
+        }
+        Global->CS.Leave();
+
+        Write_Internal(Temp, BytesRead);
     }
 }
 
@@ -771,7 +778,7 @@ int64u mp4_Base::Block_Size_Get ()
     }
 
     //Parsing subs
-    int64u Size=Chunk.Content.Before_Subs_Content_Size+Chunk.Content.After_Subs_Content_Size;
+    int64u Size=Chunk.Content.Before_Subs_Content_Size;
 
     for (size_t Pos=0; Pos<Subs.size(); Pos++)
     {
@@ -808,6 +815,8 @@ int64u mp4_Base::Block_Size_Get ()
 
         Size+=Subs[Pos]->Block_Size_Get();
     }
+
+    Size+=Chunk.Content.After_Subs_Content_Size;
 
     if (!Chunk.Header.Size)
         Chunk.Header.Size = ((Chunk.Header.Size + Chunk.Content.Size) <= 0xFFFFFFFF ? 8 : 16);

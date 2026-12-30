@@ -995,6 +995,8 @@ public:
             int64u  Size; //Header excluded
             int64u  Before_Subs_Content_Size;
             int64u  After_Subs_Content_Size;
+            int64u  After_Subs_File_Position;
+            int32u  After_Subs_Name; //If it is an empty atom
             bool    IsModified;
             bool    IsRemovable;
             bool    Size_IsModified;
@@ -1006,6 +1008,8 @@ public:
                 Size=0;
                 Before_Subs_Content_Size=0;
                 After_Subs_Content_Size=0;
+                After_Subs_File_Position=(int64u)-1;
+                After_Subs_Name=0x00000000;
                 IsModified=false;
                 IsRemovable=false;
                 Size_IsModified=false;
@@ -1077,6 +1081,7 @@ public: //protected :
     virtual size_t  Insert_Internal     (int32u)                                {return Subs.size();}
     virtual void    Write_Internal      ()                                      ;
     void            Write_Internal      (const int8u* Buffer, size_t Buffer_Size);
+    void            Write_Copy          (int64u File_Position, int64u Size); //Copy of a part of the input file
 
     //***************************************************************************
     // Buffer handling (buffer read/write)
@@ -1141,6 +1146,7 @@ public: //protected :
     //---------------------------------------------------------------------------
     //Read/Write helpers
     void Read_Internal_ReadAllInBuffer  ();
+    void Read_Internal_AfterSubs        ();
     void Modify_Internal_Subs           (int32u Chunk_Name_1,
                                          int32u Chunk_Name_2=0x00000000,
                                          int32u Chunk_Name_3=0x00000000,
@@ -1183,7 +1189,7 @@ public: //protected :
         block NewChunk; \
         NewChunk.Header.Level=Chunk.Header.Level+1; \
         if (!Read_Header(NewChunk)) \
-            return; \
+            break; \
         \
         mp4_Base* Sub=NULL; \
         switch (NewChunk.Header.Name) \
@@ -1212,5 +1218,7 @@ public: //protected :
                 Chunk.Content.Size_IsModified=true; \
         } \
     } \
+    \
+    Read_Internal_AfterSubs(); \
 
 #endif

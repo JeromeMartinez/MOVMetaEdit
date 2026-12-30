@@ -251,6 +251,14 @@ def root(data):
     return Atom(None, 0, data, parse(data))
 
 
+def add_end(data, end):
+    """Add bytes after the last atom of each list of atoms"""
+    def add(atoms):
+        return b"".join(atom(a.code, a.data[:CONTAINERS[a.code]], add(a.subs), end)
+                        if a.code in CONTAINERS else atom(a.code, a.data) for a in atoms)
+    return add(parse(data)) + end
+
+
 # ---------------------------------------------------------------------------
 
 class TestCase(unittest.TestCase):
@@ -874,6 +882,12 @@ class AdId(TestCase):
         self.assertEqual(self.read("d/ABCD1234000H.mov"),
                          self.content(*self.adid("ad-id.org", "ABCD1234000H")))
 
+    def test_empty_list(self):
+        meta = atom(b"meta", full_atom(b"hdlr", bytes(4), b"mdta", bytes(12)),
+                    full_atom(b"keys", bytes(4)), atom(b"ilst"))
+        self.check_adid(mdat_first(video(), audio(), meta), ["--adid", "ABCD1234000H"],
+                        self.content(*self.adid("ad-id.org", "ABCD1234000H")))
+
 
 class Layout(TestCase):
     """Position of the atoms in the file"""
@@ -937,6 +951,44 @@ class Layout(TestCase):
                 with self.subTest(size=size, wide=bool(wide)):
                     self.check_unchanged(moov_first(free(size) + wide, video()))
 
+    def test_bytes_after_last_atom(self):
+        # Were lost or replaced, or the file was refused if there are 8 null bytes or more
+        def content(*extensions, layout=(), language=0, clean=(8, 6)):
+            return mdat_first(video(*extensions, tail=[tapt(clef=clean)]),
+                              audio(*layout, language=language))
+        args = ["-p", "9:10", "--clean", "4x3", "--languages", "fr", "--channels-layout", "Mono"]
+        after = dict(clean=(4, 3), language=1, layout=[chan(MONO)])
+        for end in bytes(4), b"abc", b"\1\2\3\4\5\6\7", free(8), bytes(8), bytes(100):
+            with self.subTest(end):
+                for before in (), (pasp(1, 1),), (pasp(1, 1), gama(2)):
+                    self.check(add_end(content(*before), end), args,
+                               add_end(content(pasp(9, 10), *before[1:], **after), end))
+                self.check(add_end(content(pasp(1, 1)), end), ["--par-delete"],
+                           add_end(content(), end))
+                self.check(add_end(moov_first(free(500), video(), audio()), end), ["-p", "9:10"],
+                           add_end(moov_first(free(484), video(pasp(9, 10)), audio()), end))
+                before = add_end(mdat_first(video()), end)
+                self.write(before)
+                self.assertEqual(self.run_cli("--adid", "ABCD1234000H"), OK, self.output)
+                self.assertIn(before[before.index(b"moov") + 4:-len(end) * 2], self.read())
+                self.assertTrue(self.read().endswith(end + end))
+
+    def test_empty_last_atom(self):
+        def content(*extensions, layout=(), tail=()):
+            return mdat_first(video(*extensions, tail=tail), audio(*layout))
+        for before, args, after in (
+                (content(atom(b"pasp")), ["-p", "9:10"], content(pasp(9, 10))),
+                (content(atom(b"gama")), ["--gamma", "2"], content(gama(2))),
+                (content(layout=[atom(b"chan")]), ["--channels-layout", "Mono"],
+                 content(layout=[chan(MONO)])),
+                (content(tail=[atom(b"tapt")]), ["--clean", "4x3"],
+                 content(tail=[tapt(clef=(4, 3))])),
+                (content(tail=[atom(b"tapt", atom(b"clef"))]), ["--clean", "4x3"],
+                 content(tail=[tapt(clef=(4, 3))])),
+                (content(atom(b"test")), ["-p", "9:10"], content(pasp(9, 10), atom(b"test")))):
+            with self.subTest(args):
+                self.check(before, args, after)
+
     def test_same_size(self):
         self.check(moov_first(b"", video(pasp(1, 1))), ["-p", "9:10", "-w", "0.9"],
                    moov_first(b"", video(pasp(9, 10), header=tkhd(wscale=0.9))))
@@ -971,7 +1023,8 @@ class Malformed(TestCase):
 
     def test_not_mov(self):
         for data in (b"", b"hi", bytes(7), bytes(100), b"RIFF" * 10, FTYP, FTYP + MDAT,
-                     FTYP + moov(video()), mdat_first(video()) + moov(video())):
+                     FTYP + moov(video()), mdat_first(video()) + moov(video()),
+                     mdat_first(video()) + bytes(50000) + MDAT):
             with self.subTest(data[:20]):
                 self.check_refused(data)
 
