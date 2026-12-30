@@ -107,7 +107,7 @@ int main(int argc, char* argv[])
         cout << "limitation: 720x480 or 720x486 or 720x576" << endl;
         cout << endl;
         cout << "return value:" << endl;
-        cout << ">=0: OK" << endl;
+        cout << "0: OK" << endl;
         cout << "-1: Warning" << endl;
         cout << "-2: Error" << endl;
         return -1;
@@ -437,6 +437,6 @@ int main(int argc, char* argv[])
         return -2; //Error
     if (!ListNotDetected.empty() || !ListNotCorrected.empty())
         return -1; //Warning
-    return (int)Structures.size();
+    return 0;
 }
 
