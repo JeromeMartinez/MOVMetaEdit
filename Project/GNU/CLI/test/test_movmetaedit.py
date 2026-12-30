@@ -1027,6 +1027,12 @@ class Timecode(TestCase):
     def test_modify(self):
         self.check_timecode("01:02:03:04", (0,), (3723 * FRAME_RATE + 4,))
 
+    def test_frame_rate(self):
+        # Frame rate of the video was used, e.g. 50 with a timecode at 25 fps
+        for frames, rate in (50, 50), (12, 12), (0, FRAME_RATE):
+            tracks = video(tail=[tref(3)]), audio(), self.track(frames=frames)
+            self.check_timecode("01:02:03:04", (0, *tracks), (3723 * rate + 4, *tracks))
+
     def test_track_id(self):
         # Was found only if the ID is the position of the track
         for tracks in ((video(id=10, tail=[tref(12)]), audio(id=11), self.track(12)),

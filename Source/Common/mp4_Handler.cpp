@@ -814,6 +814,26 @@ int64u stts_TotalSampleDuration(const vector<mp4_Base::global::block_moov_trak_m
 }
 
 //---------------------------------------------------------------------------
+// Nominal frame rate of a timecode track, or of the first video track if it is not known (e.g. new timecode track), 0 if there is none
+int32u tmcd_FramesPerSecond(const mp4_Base::global* Global, size_t trak_Index)
+{
+    auto tmcd=Global->moov_trak_mdia_minf_stbl_stsd_tmcd.find(trak_Index);
+    if (tmcd!=Global->moov_trak_mdia_minf_stbl_stsd_tmcd.end() && tmcd->second->NumberOfFrames)
+        return tmcd->second->NumberOfFrames;
+
+    auto mdhd=Global->moov_trak_mdia_mdhd.find(Global->moov_trak_FirstVideoIndex);
+    auto stts=Global->moov_trak_mdia_minf_stbl_stts.find(Global->moov_trak_FirstVideoIndex);
+    if (mdhd==Global->moov_trak_mdia_mdhd.end() || stts==Global->moov_trak_mdia_minf_stbl_stts.end())
+        return 0;
+
+    int64u SamplesInTenSeconds=stts_SamplesFromDuration(stts->second->Entries, (int64u)mdhd->second->TimeScale*10);
+    if (SamplesInTenSeconds==(int64u)-1)
+        return 0;
+
+    return (int32u)((SamplesInTenSeconds+5)/10);
+}
+
+//---------------------------------------------------------------------------
 // Index of the timecode track referenced by the first video track, (size_t)-1 if there is none
 size_t tref_tmcd_trak_Index(const mp4_Base::global* Global)
 {
@@ -1658,25 +1678,7 @@ string mp4_Handler::Get(const string &Field)
             if (Chunks->Global->moov_trak_mdia_minf_stbl_stco[TimeCodeTrack_Index]->Entries.size()!=1)
                 return "Present";
 
-            if (Chunks->Global->moov_trak_mdia_mdhd.find(FirstVideoIndex)==Chunks->Global->moov_trak_mdia_mdhd.end())
-                return "Present";
-
-            if (Chunks->Global->moov_trak_mdia_minf_stbl_stts.find(FirstVideoIndex)==Chunks->Global->moov_trak_mdia_minf_stbl_stts.end())
-                return "Present";
-
-            const auto& SttsEntries=Chunks->Global->moov_trak_mdia_minf_stbl_stts[FirstVideoIndex]->Entries;
-            if (SttsEntries.empty() || !SttsEntries[0].SampleDuration)
-                return "Present";
-
-            int32u VideoTimeScale=Chunks->Global->moov_trak_mdia_mdhd[FirstVideoIndex]->TimeScale;
-            if (!VideoTimeScale)
-                return "Present";
-
-            // Derive fps from stts
-            int64u SamplesInTenSeconds=stts_SamplesFromDuration(SttsEntries, (int64u)VideoTimeScale*10);
-            if (SamplesInTenSeconds==(int64u)-1)
-                return "Present";
-            int32u FramesPerSecond=(int32u)((SamplesInTenSeconds+5)/10);
+            int32u FramesPerSecond=tmcd_FramesPerSecond(Chunks->Global, TimeCodeTrack_Index);
             if (!FramesPerSecond)
                 return "Present";
 
@@ -2421,14 +2423,7 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
         int32u VideoTimeScale=Chunks->Global->moov_trak_mdia_mdhd[Chunks->Global->moov_trak_FirstVideoIndex]->TimeScale;
         const vector<mp4_Base::global::block_moov_trak_mdia_minf_stbl_stts::entry>& SttsEntries=Chunks->Global->moov_trak_mdia_minf_stbl_stts[Chunks->Global->moov_trak_FirstVideoIndex]->Entries;
 
-        int64u SamplesInTenSeconds=stts_SamplesFromDuration(SttsEntries, (int64u)VideoTimeScale*10);
-        if (SamplesInTenSeconds==(int64u)-1)
-        {
-             PerFile_Error << "Cannot set tmcd; internal error";
-            return false;
-        }
-
-        int32u FramesPerSecond=(int32u)((SamplesInTenSeconds+5)/10); // Rounded nominal fps from stts
+        int32u FramesPerSecond=tmcd_FramesPerSecond(Chunks->Global, TimeCodeTrack_Index);
         if (!FramesPerSecond || Frames>=FramesPerSecond)
         {
             PerFile_Error << "Cannot set tmcd; internal error";
