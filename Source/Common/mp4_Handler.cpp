@@ -1768,20 +1768,26 @@ string mp4_Handler::Get(const string &Field)
             if (!FramesPerSecond)
                 return "Present";
 
-            // Read the frame count from file
-            int64u FileOffset=Chunks->Global->moov_trak_mdia_minf_stbl_stco[TimeCodeTrack_Index]->Entries[0];
-            if (Chunks->Global->File_Size<4 || FileOffset>Chunks->Global->File_Size-4)
-                return "Present";
+            int32u FrameCount;
+            if (Chunks->Global->mdat && Chunks->Global->mdat->Position_Offset!=(int64u)-1)
+                FrameCount=Chunks->Global->mdat->Position; // New value, it may not be in the file
+            else
+            {
+                // Read the frame count from file
+                int64u FileOffset=Chunks->Global->moov_trak_mdia_minf_stbl_stco[TimeCodeTrack_Index]->Entries[0];
+                if (Chunks->Global->File_Size<4 || FileOffset>Chunks->Global->File_Size-4)
+                    return "Present";
 
-            File F;
-            if (!F.Open(Chunks->Global->File_Name))
-                return "Present";
-            if (!F.GoTo(FileOffset))
-                return "Present";
-            uint8_t Buf[4];
-            if (F.Read(Buf, 4)!=4)
-                return "Present";
-            int32u FrameCount=((int32u)Buf[0]<<24)|((int32u)Buf[1]<<16)|((int32u)Buf[2]<<8)|Buf[3];
+                File F;
+                if (!F.Open(Chunks->Global->File_Name))
+                    return "Present";
+                if (!F.GoTo(FileOffset))
+                    return "Present";
+                uint8_t Buf[4];
+                if (F.Read(Buf, 4)!=4)
+                    return "Present";
+                FrameCount=((int32u)Buf[0]<<24)|((int32u)Buf[1]<<16)|((int32u)Buf[2]<<8)|Buf[3];
+            }
 
             bool IsDropFrame=(Chunks->Global->moov_trak_mdia_minf_stbl_stsd_tmcd[TimeCodeTrack_Index]->Flags & 0x01)!=0;
 

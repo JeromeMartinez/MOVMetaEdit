@@ -1214,6 +1214,22 @@ class Timecode(TestCase):
             self.assertEqual(self.run_cli(*args), OK, self.output)
             self.assertEqual(self.rows()[0]["TimeCode"], "01:02:03:04")
 
+    def test_display_of_new_value(self):
+        # Was the previous value, "Present", or what is after mdat in the file
+        before = video(), audio()
+        args = "--timecode", "01:02:03:04"
+        for args, data, code in (
+                (("--simulate", *args), self.content(90000), OK),
+                (("--simulate", *args), mdat_first(*before), OK),
+                (args, moov_first(b"", *before), ERROR),  # No space for the track
+                (args, moov_first(free(2000), *before), OK)):
+            with self.subTest(args=args, size=len(data)):
+                self.write(data)
+                self.assertEqual(self.run_cli(*args), code, self.output)
+                row, = self.rows()
+                self.assertEqual((row["TimeCode"], row["TimeCode M"]),
+                                 ("01:02:03:04", "Y" if code == OK else "N"))
+
     def test_delete(self):
         chap = atom(b"chap", struct.pack(">I", 9))
         both = atom(b"tref", chap, atom(b"tmcd", struct.pack(">I", 3)))
