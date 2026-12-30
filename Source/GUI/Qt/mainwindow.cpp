@@ -177,7 +177,7 @@ void MainWindow::on_Menu_File_Close_triggered()
                 QMessageBox::Yes | QMessageBox::YesToAll | QMessageBox::Cancel);
 
             if(Ret == QMessageBox::Cancel)
-                return;
+                break; // Previous files are closed, table must be updated
             else if(Ret == QMessageBox::YesToAll)
                 Auto = true;
         }
