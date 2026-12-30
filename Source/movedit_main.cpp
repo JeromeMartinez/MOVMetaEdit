@@ -23,6 +23,13 @@ static bool WriteAt(File &F, uint64_t Offset, const uint8_t* Buffer, size_t Buff
         && F.GoTo(Offset); // Data may be buffered, write errors (e.g. disk full) are visible only after a flush
 }
 
+// A file may have several video tracks, it is listed only once
+static void AddFile(ZtringList &List, const Ztring &Name)
+{
+    if (List.empty() || List.back() != Name)
+        List.push_back(Name);
+}
+
 // Insert a pasp atom, S.pasp_Insert_IsPossible() must be true
 static bool pasp_Insert(File &F, const Structure &S, const Structure::track_struct::video_struct &Video, uint32_t h, uint32_t v)
 {
@@ -251,7 +258,7 @@ int main(int argc, char* argv[])
                     if (!Video->pasp.IsPresent && !(*Item)->pasp_Insert_IsPossible(*Video))
                     {
                         pasp_ToModify = 'N';
-                        ListNotCorrected.push_back((*Item)->Name);
+                        AddFile(ListNotCorrected, (*Item)->Name);
                     }
                 }
 
@@ -279,7 +286,7 @@ int main(int argc, char* argv[])
                     Access = File::Access_Read_Write;
                 if (!F.Open((*Item)->Name, Access))
                 {
-                    ListOpenError.push_back((*Item)->Name);
+                    AddFile(ListOpenError, (*Item)->Name);
                     if (pasp_ToModify == 'Y')
                         pasp_ToModify = 'N';
                     if (wscale_ToModify == 'Y')
@@ -309,7 +316,7 @@ int main(int argc, char* argv[])
                         if (!WriteAt(F, Video->pasp.Offset, Buffer, 8))
                         {
                             pasp_ToModify = 'N';
-                            ListWritingError.push_back((*Item)->Name);
+                            AddFile(ListWritingError, (*Item)->Name);
                         }
                     }
                 }
@@ -321,7 +328,7 @@ int main(int argc, char* argv[])
                 else
                 {
                     pasp_ToModify = 'N';
-                    ListWritingError.push_back((*Item)->Name);
+                    AddFile(ListWritingError, (*Item)->Name);
                 }
             }
             cout << pasp_ToModify;
@@ -353,13 +360,13 @@ int main(int argc, char* argv[])
                         if (!WriteAt(F, Track->WidthScalePos, Buffer, 4))
                         {
                             wscale_ToModify = 'N';
-                            ListWritingError.push_back((*Item)->Name);
+                            AddFile(ListWritingError, (*Item)->Name);
                         }
                     }
                     else
                     {
                         wscale_ToModify = 'N';
-                        ListSeekError.push_back((*Item)->Name);
+                        AddFile(ListSeekError, (*Item)->Name);
                     }
                 }
                 cout << wscale_ToModify;
@@ -371,7 +378,7 @@ int main(int argc, char* argv[])
         }
         else
         {
-            ListNotDetected.push_back((*Item)->Name);
+            AddFile(ListNotDetected, (*Item)->Name);
             cout << Name << "|   |     | |     |       | |" << endl;
         }
 
