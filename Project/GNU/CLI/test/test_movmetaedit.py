@@ -652,6 +652,9 @@ class Fields(TestCase):
         self.check(self.read(), ["--luminance", "0.01,4000"],
                    content(mdcv(PRIMARIES, (4000, 0.01))))
         self.check(self.read(), ["--mdcv-delete"], content())
+        # Luminance is unknown if only the primaries are provided
+        self.check(content(), ["--display-primaries", text(PRIMARIES)],
+                   content(mdcv(PRIMARIES, (0, 0))))
         # Primaries are needed
         row, = self.check_unchanged(content(), "--luminance", "1000,0.005", code=ERROR)
         self.assertEqual(row["Luminance M"], "N")

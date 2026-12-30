@@ -315,7 +315,7 @@ public:
             block_moov_trak_mdia_minf_stbl_stsd_xxxx_mdcv()
             {
                 Primaries.fill(0);
-                Luminance.fill(-1);
+                Luminance.fill(0);
             }
         };
 
