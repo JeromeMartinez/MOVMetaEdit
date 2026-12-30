@@ -819,6 +819,29 @@ private slots:
     }
 
     //---------------------------------------------------------------------------
+    // Name, other name if any, and value of each layout
+    void Channels_Layouts()
+    {
+        ChannelDialog Dialog("{\"0\":{\"layout\":\"Stereo\"}}");
+        Dialog.show();
+        ChanTableWidget* Table = Dialog.findChild<ChanTableWidget*>();
+        Table->editItem(Table->item(0, ChanTableWidget::LAYOUT_COLUMN));
+        QComboBox* List = Table->viewport()->findChild<QComboBox*>();
+        QVERIFY(List);
+        QCOMPARE(List->currentText(), QString("Stereo"));
+        QStringList Wrong;
+        for (int Pos = 0; Pos < List->count(); Pos++)
+        {
+            const QStringList Names = List->itemText(Pos).remove(')').split(" (");
+            uint32_t Code;
+            if (!mp4_chan_ChannelLayoutCode(Names[0].toStdString(), Code) || QString::number(Code) != List->itemData(Pos).toString()
+             || mp4_chan_ChannelLayout(Code) != Names.last().toStdString())
+                Wrong.append(List->itemText(Pos));
+        }
+        QCOMPARE(Wrong, QStringList());
+    }
+
+    //---------------------------------------------------------------------------
     void Channels_data()
     {
         QTest::addColumn<int>("Column");

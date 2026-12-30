@@ -337,7 +337,7 @@ void ChannelDelegate::setEditorData(QWidget* Editor, const QModelIndex& Index) c
         LayoutBox->addItem(QString("DVD_0 (Mono)"),                            "6553601"); // DVD_0 is Mono
         LayoutBox->addItem(QString("DVD_1 (Stereo)"),                          "6619138"); // DVD_1 is Stereo
         LayoutBox->addItem(QString("DVD_2 (ITU_2.1)"),                         "8585219"); // DVD_2 is ITU_2.1
-        LayoutBox->addItem(QString("DVD_3 (ITU_2.2)"),                         "6619138"); // DVD_3 is ITU_2.2
+        LayoutBox->addItem(QString("DVD_3 (ITU_2.2)"),                         "8650756"); // DVD_3 is ITU_2.2
         LayoutBox->addItem(QString(mp4_chan_ChannelLayout(0x850003 ).c_str()), "8716291");
         LayoutBox->addItem(QString(mp4_chan_ChannelLayout(0x860004 ).c_str()), "8781828");
         LayoutBox->addItem(QString(mp4_chan_ChannelLayout(0x870005 ).c_str()), "8847365");
@@ -353,20 +353,20 @@ void ChannelDelegate::setEditorData(QWidget* Editor, const QModelIndex& Index) c
         LayoutBox->addItem(QString("DVD_16 (DVD_11)"),                         "8978437"); // DVD_16 is DVD_11
         LayoutBox->addItem(QString("DVD_17 (MPEG_5.1A)"),                      "7929862"); // DVD_17 is MPEG_5.1A
         LayoutBox->addItem(QString(mp4_chan_ChannelLayout(0x8A0005 ).c_str()), "9043973");
-        LayoutBox->addItem(QString("DVD_19 (MPEG_5.0B)"),                      "7864325"); // DVD_19 is MPEG_5.0B
+        LayoutBox->addItem(QString("DVD_19 (MPEG_5.0B)"),                      "7733253"); // DVD_19 is MPEG_5.0B
         LayoutBox->addItem(QString("DVD_20 (MPEG_5.1B)"),                      "7995398"); // DVD_20 is MPEG_5.1B
         LayoutBox->addItem(QString("AudioUnit_4 (Quadraphonic)"),              "7077892"); // AudioUnit_4 is Quadraphonic
         LayoutBox->addItem(QString("AudioUnit_5 (Pentagonal)")  ,              "7143429"); // AudioUnit_5 is Pentagonal
         LayoutBox->addItem(QString("AudioUnit_6 (Hexagonal)"),                 "7208966"); // AudioUnit_6 is Hexagonal
-        LayoutBox->addItem(QString("AudioUnit_8 (Octogonal)"),                 "7274504"); // AudioUnit_8 is Octagonal
-        LayoutBox->addItem(QString("AudioUnit_5.0 (MPEG_5.0B)"),               "7864325"); // AudioUnit_5.0 is MPEG_5.0B
+        LayoutBox->addItem(QString("AudioUnit_8 (Octagonal)"),                 "7274504"); // AudioUnit_8 is Octagonal
+        LayoutBox->addItem(QString("AudioUnit_5.0 (MPEG_5.0B)"),               "7733253"); // AudioUnit_5.0 is MPEG_5.0B
         LayoutBox->addItem(QString(mp4_chan_ChannelLayout(0x8B0006 ).c_str()), "9109510");
         LayoutBox->addItem(QString(mp4_chan_ChannelLayout(0x8C0007 ).c_str()), "9175047");
         LayoutBox->addItem(QString(mp4_chan_ChannelLayout(0x8D0006 ).c_str()), "9240582");
         LayoutBox->addItem(QString("AudioUnit_5.1 (MPEG_5.1A)"),               "7929862"); // AudioUnit_5.1 is MPEG_5.1A
         LayoutBox->addItem(QString("AudioUnit_6.1 (MPEG_6.1A)"),               "8192007"); // AudioUnit_6.1 is MPEG_6.1A
         LayoutBox->addItem(QString("AudioUnit_7.1 (MPEG_7.1C)"),               "8388616"); // AudioUnit_7.1 is MPEG_7.1C
-        LayoutBox->addItem(QString("AudioUnit_7.1Front (MPEG_7.11)"),          "8257544"); // AudioUnit_7.1Front is MPEG_7.1A
+        LayoutBox->addItem(QString("AudioUnit_7.1Front (MPEG_7.1A)"),          "8257544"); // AudioUnit_7.1Front is MPEG_7.1A
         LayoutBox->addItem(QString("AAC_3.0 (MPEG_3.0B)"),                     "7471107"); // AAC_3.0 is MPEG_3.0B
         LayoutBox->addItem(QString("AAC_Quadraphonic (Quadraphonic)"),         "7077892"); // AAC_Quadraphonic is Quadraphonic
         LayoutBox->addItem(QString("AAC_4.0 (MPEG_4.0B)"),                     "7602180"); // AAC_4.0 is MPEG_4.0B
