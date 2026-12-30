@@ -532,6 +532,16 @@ private slots:
             QCOMPARE(Field(File, "com.universaladid.idregistry"), QString(Values[Pos][0]));
             QCOMPARE(Field(File, "com.universaladid.idvalue"), QString(Values[Pos][1]));
         }
+
+        // Text is in UTF-8 in the file, whatever is the encoding of the system
+        const QString Text = QString::fromUtf8("\xC3\xA9t\xC3\xA9");
+        C.Get_MetaData(File)->AdIDValue = Text;
+        const QByteArray Locale = setlocale(LC_CTYPE, 0);
+        setlocale(LC_CTYPE, "C");
+        const bool Is_Saved = C.Save_File(File);
+        setlocale(LC_CTYPE, Locale.constData());
+        QVERIFY(Is_Saved);
+        QCOMPARE(Field(File, "com.universaladid.idvalue"), Text);
     }
 
     //---------------------------------------------------------------------------

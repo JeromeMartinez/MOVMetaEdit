@@ -13,8 +13,6 @@
 
 #include "tablewidget.h"
 #include "core.h"
-#include "ZenLib/Ztring.h"
-using namespace ZenLib;
 
 //---------------------------------------------------------------------------
 Core::Core()
@@ -171,11 +169,8 @@ bool Core::Save_File(const QString& FileName)
 
     if (New.AdIDValid && !New.AdIDRegistry.isEmpty() && !New.AdIDValue.isEmpty() && (New.AdIDRegistry != Old.AdIDRegistry || New.AdIDValue != Old.AdIDValue))
     {
-        Ztring Registry, Value;
-        Registry.From_UTF8(New.AdIDRegistry.toUtf8().constData());
-        Value.From_UTF8(New.AdIDValue.toUtf8().constData());
-        Ok &= H->Set("com.universaladid.idregistry", Registry.To_Local());
-        Ok &= H->Set("com.universaladid.idvalue", Value.To_Local());
+        Ok &= H->Set("com.universaladid.idregistry", New.AdIDRegistry.toStdString());
+        Ok &= H->Set("com.universaladid.idvalue", New.AdIDValue.toStdString());
     }
     Update("clef", Old.clef, New.clef);
     Update("prof", Old.prof, New.prof);
