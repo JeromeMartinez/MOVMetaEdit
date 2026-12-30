@@ -30,53 +30,45 @@ void mp4_moov_meta_ilst::Read_Internal ()
     {
         int32u Key_size, Key_Pos;
         Get_B4(Key_size);
-        if (Key_size<8)
-            throw exception_read_block("moov meta ilst atom size invalid");
         Get_B4(Key_Pos);
         if (!Key_Pos || Key_Pos>Global->moov_meta_keys->Keys.size())
             throw exception_read_block("moov meta ilst atom name invalid");
-        global::block_moov_meta_key &key = Global->moov_meta_keys->Keys[Key_Pos-1];
-        size_t PreviousSize=Global->moov_meta_ilst->Items.size();
-        if (key.namespace_==0x6D647461) //mdta
-        {
-            string value((char*)key.value, key.size-8) ;
-            if (value=="com.universaladid.idregistry"
-             || value=="com.universaladid.idvalue")
-            {
-                size_t BufferOffset_StartOfBlock=(size_t)Chunk.Content.Buffer_Offset;
-                int64u SizeMax=Chunk.Content.Buffer_Offset+Key_size-8;
-                while (Chunk.Content.Buffer_Offset<SizeMax)
-                {
-                    int32u size, name;
-                    Get_B4(size);
-                    if (size<8)
-                        throw exception_read_block("moov meta ilst atom size invalid");
-                    Get_B4(name);
-                    if (name==0x64617461) //data
-                    {
-                        if (size<16)
-                            throw exception_read_block("moov meta ilst data atom size invalid");
-                        int32u format, locale;
-                        Get_B4(format);
-                        if (format!=1)
-                            throw exception_read_block("universaladid format out of specs");
-                        Get_B4(locale);
-                        if (locale)
-                            throw exception_read_block("universaladid locale out of specs");
-                        Skip_XX(size-16);
-                        Global->moov_meta_ilst->Items.push_back(global::block_moov_meta_list(Key_size, Key_Pos, Chunk.Content.Buffer+BufferOffset_StartOfBlock, (size_t)Chunk.Content.Buffer_Offset-BufferOffset_StartOfBlock-size, size));
-                    }
-                }
-            }
-            else
-                Skip_XX(Key_size-8);
-        }
+        if (Key_size<8 || Key_size-8>Chunk.Content.Size-Chunk.Content.Buffer_Offset)
+            throw exception_read_block("moov meta ilst atom size invalid");
+        size_t Begin=Chunk.Content.Buffer_Offset;
+        size_t End=Begin+Key_size-8;
+        global::block_moov_meta_list Item(Key_Pos, string((const char*)Chunk.Content.Buffer+Begin, Key_size-8));
 
-        if (PreviousSize==Global->moov_meta_ilst->Items.size())
-        {
-            //Skip
-            Global->moov_meta_ilst->Items.push_back(global::block_moov_meta_list(Key_size, Key_Pos, Chunk.Content.Buffer+(size_t)Chunk.Content.Buffer_Offset-(Key_size-8)));
-        }
+        //Only the first value of Ad-ID is read, the rest is kept as it is
+        const global::block_moov_meta_key &Key=Global->moov_meta_keys->Keys[Key_Pos-1];
+        if (Key.Is("com.universaladid.idregistry") || Key.Is("com.universaladid.idvalue"))
+            while (Chunk.Content.Buffer_Offset<End && !Item.data_Size)
+            {
+                size_t Pos=Chunk.Content.Buffer_Offset;
+                int32u size, name;
+                Get_B4(size);
+                Get_B4(name);
+                if (size<8 || size>End-Pos)
+                    throw exception_read_block("moov meta ilst atom size invalid");
+                if (name==0x64617461) //data
+                {
+                    if (size<16)
+                        throw exception_read_block("moov meta ilst data atom size invalid");
+                    int32u format, locale;
+                    Get_B4(format);
+                    if (format!=1)
+                        throw exception_read_block("universaladid format out of specs");
+                    Get_B4(locale);
+                    if (locale)
+                        throw exception_read_block("universaladid locale out of specs");
+                    Item.data_Pos=Pos-Begin;
+                    Item.data_Size=size;
+                }
+                Chunk.Content.Buffer_Offset=Pos+size;
+            }
+
+        Chunk.Content.Buffer_Offset=End;
+        Global->moov_meta_ilst->Items.push_back(Item);
     }
 }
 
@@ -87,85 +79,26 @@ void mp4_moov_meta_ilst::Read_Internal ()
 //---------------------------------------------------------------------------
 void mp4_moov_meta_ilst::Modify_Internal()
 {
-    if (Chunk.Content.IsModified)
-        return; //Already done, can be done once only
-
-    if (!Global->moov_meta_ilst && Global->moov_meta_ilst_NewValues.empty())
+    if (!Global->moov_meta_ilst)
     {
-        Chunk.Content.IsRemovable=true;
+        Chunk.Content.IsRemovable = true;
         return;
     }
 
-    // Creating buffer
-    int8u* OldBuffer=Chunk.Content.Buffer;
-    Chunk.Content.Size=0;
-    if (Global->moov_meta_ilst)
-        for (size_t i=0; i<Global->moov_meta_ilst->Items.size(); i++)
-        {
-            global::block_moov_meta_list& Item=Global->moov_meta_ilst->Items[i];
-            Chunk.Content.Size+=Item.size;
-            if (Item.data_Size && Item.ToBeReplacedBy_Modified)
-            {
-                Chunk.Content.Size-=Item.data_Size-16;
-                Chunk.Content.Size+=Item.ToBeReplacedBy.size();
-            }
-        }
-    for (size_t i=0; i<Global->moov_meta_ilst_NewValues.size(); i++)
-        Chunk.Content.Size+=8+8+8+Global->moov_meta_ilst_NewValues[i].size();
+    //Creating buffer
+    delete[] Chunk.Content.Buffer;
+    Chunk.Content.Buffer_Offset = 0;
+    Chunk.Content.Size = 0;
+    for (const auto& Item : Global->moov_meta_ilst->Items)
+        Chunk.Content.Size += 8 + Item.value.size();
+    Chunk.Content.Buffer = new int8u[Chunk.Content.Size];
 
-    // Copy or replace data
-    int8u* t=Chunk.Content.Buffer;;
-    Chunk.Content.Buffer=new int8u[Chunk.Content.Size];
-    Chunk.Content.Buffer_Offset=0;
-    if (Global->moov_meta_ilst)
-        for (size_t i=0; i<Global->moov_meta_ilst->Items.size(); i++)
-        {
-            global::block_moov_meta_list& Item=Global->moov_meta_ilst->Items[i];
-            if (Item.data_Size && Item.ToBeReplacedBy_Modified)
-            {
-                Put_B4((int32u)(Item.size-(Item.data_Size-16)+Item.ToBeReplacedBy.size()));
-                Put_B4((int32u)(Item.name));
-                if (Item.data_Pos)
-                {
-                    memcpy(Chunk.Content.Buffer+Chunk.Content.Buffer_Offset, Item.value, Item.data_Pos);
-                    Chunk.Content.Buffer_Offset+=Item.data_Pos;
-                }
-                Put_B4(16+Item.ToBeReplacedBy.size()); //data
-                Put_B4(0x64617461); //data
-                Put_B4(0x00000001); //UTF-8
-                Put_B4(0x00000000); //No locale
-                Put_String(Item.ToBeReplacedBy.size(), Item.ToBeReplacedBy);
-                if (Item.size-8-(Item.data_Pos+Item.data_Size))
-                {
-                    memcpy(Chunk.Content.Buffer+Chunk.Content.Buffer_Offset, Item.value+(Item.data_Pos+Item.data_Size), Item.size-8-(Item.data_Pos+Item.data_Size));
-                    Chunk.Content.Buffer_Offset+=Item.size-8-(Item.data_Pos+Item.data_Size);
-                }
-                Item.ToBeReplacedBy.clear();
-                Item.ToBeReplacedBy_Modified=false;
-            }
-            else
-            {
-                Put_B4((int32u)(Item.size));
-                Put_B4((int32u)(Item.name));
-                memcpy(Chunk.Content.Buffer+Chunk.Content.Buffer_Offset, Item.value, Item.size-8);
-                Chunk.Content.Buffer_Offset+=Item.size-8;
-            }
-        }
-
-    // Add data
-    for (size_t i=0; i<Global->moov_meta_ilst_NewValues.size(); i++)
+    for (const auto& Item : Global->moov_meta_ilst->Items)
     {
-        Put_B4((int32u)(8+8+8+Global->moov_meta_ilst_NewValues[i].size()));
-        Put_B4((int32u)(1+Global->moov_meta_keys_AlreadyPresent-Global->moov_meta_ilst_NewValues.size()+i)); //1-ordered key position
-        Put_B4((int32u)(8+8+Global->moov_meta_ilst_NewValues[i].size()));
-        Put_B4(0x64617461); //data
-        Put_B4(0x00000001); //UTF-8
-        Put_B4(0x00000000); //No locale
-        Put_String(Global->moov_meta_ilst_NewValues[i].size(), Global->moov_meta_ilst_NewValues[i]);
+        Put_B4((int32u)(8 + Item.value.size()));
+        Put_B4(Item.name);
+        Put_String(Item.value.size(), Item.value);
     }
-    Global->moov_meta_ilst_AlreadyPresent+=Global->moov_meta_ilst_NewValues.size();
-    Global->moov_meta_ilst_NewValues.clear();
-    delete[] t;
 
     Chunk.Content.IsModified = true;
     Chunk.Content.Size_IsModified = true;

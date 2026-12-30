@@ -777,6 +777,8 @@ int main(int argc, char* argv[])
         {
             cout << Name << '|';
 
+            string Old_Registry = H->Get("com.universaladid.idregistry");
+            string Old_Value = H->Get("com.universaladid.idvalue");
             AdID AdID_Content_Temp=AdID_Content;
             AdID_Content_Temp.SetName(ItemName->To_Local());
             bool OK;
@@ -806,7 +808,7 @@ int main(int argc, char* argv[])
             if (OK)
                 Registry = AdID_Content_Temp.GetRegistry();
             else if (!AdID_Content_Temp.ErrorMessage.empty() || !H->PerFile_Error.str().empty())
-                Registry = H->Get("com.universaladid.idregistry"); // showing it if already present in the file
+                Registry = Old_Registry; // showing it if already present in the file
             if (Registry.size() < 9)
                 Registry.insert(0, 9 - Registry.size(), ' ');
 
@@ -823,9 +825,8 @@ int main(int argc, char* argv[])
 
             if (!H->PerFile_Error.str().empty())
             {
-                string Value = H->Get("com.universaladid.idvalue"); // showing it if already present in the file
-                if (!Value.empty())
-                    cout << Value << ", ";
+                if (!Old_Value.empty())
+                    cout << Old_Value << ", "; // showing it if already present in the file
 
                 string Error=H->PerFile_Error.str();
                 size_t End = Error.find_last_not_of(" \r\n");

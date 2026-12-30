@@ -118,58 +118,32 @@ public:
         };
         struct block_moov_meta_list
         {
-            int32u size;
-            int32u name;
-            int8u* value; //Size is size-8
-            size_t data_Pos;
+            int32u name; //Position of the key, 1-based
+            string value;
+            size_t data_Pos; //Position of the data atom in value, for Ad-ID only
             size_t data_Size;
-            string ToBeReplacedBy;
-            bool   ToBeReplacedBy_Modified;
 
-            block_moov_meta_list()
-                : size(0)
-                , name(0)
-                , value(NULL)
-                , data_Pos(0)
-                , data_Size(0)
-                , ToBeReplacedBy_Modified(false)
-            {}
-
-            block_moov_meta_list(int32u size_, int32u name_, int8u* value_)
-                : size(size_)
-                , name(name_)
+            block_moov_meta_list(int32u name_, const string &value_, size_t data_Size_=0)
+                : name(name_)
                 , value(value_)
                 , data_Pos(0)
-                , data_Size(0)
-                , ToBeReplacedBy_Modified(false)
-            {}
-
-            block_moov_meta_list(int32u size_, int32u name_, int8u* value_, size_t data_Pos_, size_t data_Size_)
-                : size(size_)
-                , name(name_)
-                , value(value_)
-                , data_Pos(data_Pos_)
                 , data_Size(data_Size_)
-                , ToBeReplacedBy_Modified(false)
             {}
         };
         struct block_moov_meta_key
         {
-            int32u size;
             int32u namespace_;
-            int8u* value; //Size is size-8
+            string value;
 
-            block_moov_meta_key()
-                : size(0)
-                , namespace_(0)
-                , value(NULL)
-            {}
-
-            block_moov_meta_key(int32u size_, int32u namespace__, int8u* value_)
-                : size(size_)
-                , namespace_(namespace__)
+            block_moov_meta_key(int32u namespace__, const string &value_)
+                : namespace_(namespace__)
                 , value(value_)
             {}
+
+            bool Is(const string &Field) const
+            {
+                return namespace_==0x6D647461 && value==Field; //mdta
+            }
         };
         struct block_mdat
         {
@@ -475,9 +449,11 @@ public:
         };
         struct block_moov_meta_keys
         {
+            int32u Flags;
             vector<block_moov_meta_key> Keys;
 
             block_moov_meta_keys()
+                : Flags(0)
             {
             }
         };
@@ -846,10 +822,6 @@ public:
         bool                  moov_meta_ilst_Modified;
         block_moov_meta_keys* moov_meta_keys;
         bool                  moov_meta_keys_Modified;
-        vector<string>      moov_meta_keys_NewKeys;
-        size_t              moov_meta_keys_AlreadyPresent;
-        vector<string>      moov_meta_ilst_NewValues;
-        size_t              moov_meta_ilst_AlreadyPresent;
         size_t              moov_trak_FirstVideoIndex;
         bool                TimeCode_Track_Delete;
         bool                NewChunksAtTheEnd;
@@ -900,8 +872,6 @@ public:
             moov_meta_ilst_Modified=false;
             moov_meta_keys=NULL;
             moov_meta_keys_Modified=false;
-            moov_meta_keys_AlreadyPresent=0;
-            moov_meta_ilst_AlreadyPresent=0;
             moov_mvhd_NextTrackID=0;
             moov_trak_FirstVideoIndex=(size_t)-1;
             TimeCode_Track_Delete=false;

@@ -42,11 +42,7 @@ void mp4_moov_meta_hdlr::Read_Internal ()
 //---------------------------------------------------------------------------
 void mp4_moov_meta_hdlr::Modify_Internal()
 {
-    if (!Global->moov_meta_hdlr && (
-        !Global->moov_meta_ilst &&
-        !Global->moov_meta_keys &&
-        Global->moov_meta_keys_NewKeys.empty() &&
-        Global->moov_meta_ilst_NewValues.empty()))
+    if (!Global->moov_meta_hdlr)
     {
         Chunk.Content.IsRemovable = true;
         return;

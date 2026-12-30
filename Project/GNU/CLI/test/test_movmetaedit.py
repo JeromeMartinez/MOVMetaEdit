@@ -1395,17 +1395,21 @@ class Timecode(TestCase):
 class AdId(TestCase):
     """Universal Ad ID"""
 
-    def content(self, *items, begin=b""):
-        """moov meta with the items: (key, value)"""
-        if not items:
-            return mdat_first(video(), audio())
-        keys = [atom(b"mdta", key.encode()) for key, value in items]
-        values = [atom(struct.pack(">I", i), atom(b"data", struct.pack(">II", 1, 0),
-                                                  value.encode()))
-                  for i, (key, value) in enumerate(items, 1)]
-        return mdat_first(video(), audio(), atom(
-            b"meta", begin, full_atom(b"hdlr", bytes(4), b"mdta", bytes(12)),
-            full_atom(b"keys", struct.pack(">I", len(keys)), *keys), atom(b"ilst", *values)))
+    def meta(self, *items, begin=b"", ilst=True):
+        """items: (key, value or None), text or content of the atom"""
+        keys = [key if isinstance(key, bytes) else atom(b"mdta", key.encode())
+                for key, value in items]
+        values = [atom(struct.pack(">I", i), value if isinstance(value, bytes) else self.data(value))
+                  for i, (key, value) in enumerate(items, 1) if value is not None]
+        return atom(b"meta", begin, full_atom(b"hdlr", bytes(4), b"mdta", bytes(12)),
+                    full_atom(b"keys", struct.pack(">I", len(keys)), *keys),
+                    atom(b"ilst", *values) if ilst else b"")
+
+    def content(self, *items, **kwargs):
+        return mdat_first(video(), audio(), *[self.meta(*items, **kwargs)] if items else [])
+
+    def data(self, value):
+        return atom(b"data", struct.pack(">II", 1, 0), value.encode())
 
     def adid(self, registry, value):
         return (("com.universaladid.idregistry", registry), ("com.universaladid.idvalue", value))
@@ -1432,6 +1436,23 @@ class AdId(TestCase):
                         self.content(other, *self.adid("example.org", "any value"), other))
         self.assertEqual(self.result(), ["Yes", "example.org", "any value"])
 
+    def test_keys_without_value(self):
+        # Another key with the same name was added, and the value was not found when the file was read
+        other = ("com.example.key", "other")
+        for before in (self.content(*self.adid(None, None)),
+                       self.content(*self.adid(None, None), ilst=False)):
+            self.check_adid(before, ["--adid", "ABCD1234000H"],
+                            self.content(*self.adid("ad-id.org", "ABCD1234000H")))
+        self.check_adid(self.content(other, *self.adid(None, None)),
+                        ["--adid", "ABCD1234000H"],
+                        self.content(other, *self.adid("ad-id.org", "ABCD1234000H")))
+        # Such file, its registry is displayed if the new value is not valid
+        before = self.content(*self.adid(None, None), *self.adid("example.org", "value"))
+        self.check_adid(before, ["--adid", "invalid"], before, ERROR)
+        self.assertEqual(self.result()[:2], ["No", "example.org"])
+        self.check_adid(before, ["--adid", "ABCD1234000H"], self.content(
+            *self.adid(None, None), *self.adid("ad-id.org", "ABCD1234000H")))
+
     def test_invalid_value(self):
         for value in "ABCD123400", "ABCD1234000H1", "abcd-234000H":
             with self.subTest(value):
@@ -1450,6 +1471,34 @@ class AdId(TestCase):
                 for name in names:
                     self.assertEqual(self.read(name), self.content(
                         *self.adid("ad-id.org", os.path.basename(name)[:12])))
+
+    def test_other_atoms(self):
+        # The file was refused, or the previous value was kept in a second item
+        name, data = atom(b"name", bytes(4), b"name"), self.data
+        for before, after in ((b"", b""), (name, b""), (b"", name), (b"", data("other"))):
+            with self.subTest(before=before, after=after):
+                self.check_adid(self.content(*self.adid(before + data("old") + after,
+                                                        before + data("old value") + after)),
+                                ["--adid", "ABCD1234000H"],
+                                self.content(*self.adid(before + data("ad-id.org") + after,
+                                                        before + data("ABCD1234000H") + after)))
+
+    def test_other_kind_of_key(self):
+        # The file was refused
+        other = atom(b"udta", b"key"), "other"
+        for args in ([other], []), ([], [other]), ([other], [other]):
+            with self.subTest(args):
+                self.check_adid(self.content(*args[0], *self.adid("old", "old value"), *args[1]),
+                                ["--adid", "ABCD1234000H"],
+                                self.content(*args[0], *self.adid("ad-id.org", "ABCD1234000H"),
+                                             *args[1]))
+
+    def test_error(self):
+        # The values of the file are displayed, they were in memory already freed
+        before = moov_first(b"", video(), self.meta(*self.adid("old", "old value")))
+        self.check_adid(before, ["--adid", "ABCD1234000H"], before, ERROR)
+        self.assertEqual(self.result(), [
+            "No", "old", "old value, moov size exceeds free space before mdat atom"])
 
     def test_empty_list(self):
         meta = atom(b"meta", full_atom(b"hdlr", bytes(4), b"mdta", bytes(12)),

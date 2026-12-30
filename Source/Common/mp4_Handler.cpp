@@ -1595,31 +1595,11 @@ string mp4_Handler::Get(const string &Field)
         if (!Chunks || !Chunks->Global || !Chunks->Global->moov_meta_ilst)
             return string();
 
-        // Searching key order
-        size_t i = 0;
-        while (i < Chunks->Global->moov_meta_keys->Keys.size())
-        {
-            mp4_Base::global::block_moov_meta_key& Key = Chunks->Global->moov_meta_keys->Keys[i];
-            if (Key.namespace_==0x6D647461 && string((const char*)Key.value, Key.size-8)==Field)
-                break;
-            i++;
-        }
-        if (i >= Chunks->Global->moov_meta_keys->Keys.size())
-            return string();
-        
         // Searching value
-        i++; //1-based
-        size_t j = 0;
-        while (j < Chunks->Global->moov_meta_ilst->Items.size())
-        {
-            mp4_Base::global::block_moov_meta_list& Item = Chunks->Global->moov_meta_ilst->Items[j];
-            if (Item.name == i)
-            {
-                if (Item.data_Size)
-                    return string((const char*)Item.value+Item.data_Pos+16, Item.data_Size-16);
-            }
-            j++;
-        }
+        for (const auto& Item : Chunks->Global->moov_meta_ilst->Items)
+            if (Item.data_Size && Chunks->Global->moov_meta_keys->Keys[Item.name-1].Is(Field))
+                return Item.value.substr(Item.data_Pos+16, Item.data_Size-16);
+
         return string();
     }
     else if (Field=="clef")
@@ -1978,61 +1958,41 @@ bool mp4_Handler::Set_Internal(const string &Field, const string &Value, bool Si
             if (Simulate)
                 return true;
 
-        if (!Chunks || !Chunks->Global || !Chunks->Global->moov_meta_ilst)
-        {
-            Chunks->Global->moov_meta_keys_NewKeys.push_back(Field);
-            Chunks->Global->moov_meta_ilst_NewValues.push_back(Value);
-            Chunks->Global->moov_meta_hdlr_Modified=true;
-            Chunks->Global->moov_meta_keys_Modified=true;
-            Chunks->Global->moov_meta_ilst_Modified=true;
-            return true;
-        }
-
-        // Searching key order
-        size_t i = 0;
-        while (i < Chunks->Global->moov_meta_keys->Keys.size())
-        {
-            mp4_Base::global::block_moov_meta_key& Key = Chunks->Global->moov_meta_keys->Keys[i];
-            if (Key.namespace_==0x6D647461 && string((const char*)Key.value, Key.size-8)==Field)
-                break;
-            i++;
-        }
-        if (i >= Chunks->Global->moov_meta_keys->Keys.size())
-        {
-            Chunks->Global->moov_meta_keys_NewKeys.push_back(Field);
-            Chunks->Global->moov_meta_ilst_NewValues.push_back(Value);
-            Chunks->Global->moov_meta_hdlr_Modified=true;
-            Chunks->Global->moov_meta_keys_Modified=true;
-            Chunks->Global->moov_meta_ilst_Modified=true;
-            return true;
-        }
-        
-        // Searching value
-        i++; //1-based
-        size_t j = 0;
-        while (j < Chunks->Global->moov_meta_ilst->Items.size())
-        {
-            mp4_Base::global::block_moov_meta_list& Item = Chunks->Global->moov_meta_ilst->Items[j];
-            if (Item.name == i)
-            {
-                if (Item.data_Size)
-                {
-                    Item.ToBeReplacedBy=Value;
-                    Item.ToBeReplacedBy_Modified=true;
-                    Chunks->Global->moov_meta_hdlr_Modified=true;
-                    Chunks->Global->moov_meta_keys_Modified=true;
-                    Chunks->Global->moov_meta_ilst_Modified=true;
-                    return true;
-                }
-            }
-            j++;
-        }
-
-        Chunks->Global->moov_meta_keys_NewKeys.push_back(Field);
-        Chunks->Global->moov_meta_ilst_NewValues.push_back(Value);
+        if (!Chunks->Global->moov_meta_hdlr)
+            Chunks->Global->moov_meta_hdlr=new mp4_Base::global::block_moov_meta_hdlr;
+        if (!Chunks->Global->moov_meta_keys)
+            Chunks->Global->moov_meta_keys=new mp4_Base::global::block_moov_meta_keys;
+        if (!Chunks->Global->moov_meta_ilst)
+            Chunks->Global->moov_meta_ilst=new mp4_Base::global::block_moov_meta_ilst;
         Chunks->Global->moov_meta_hdlr_Modified=true;
         Chunks->Global->moov_meta_keys_Modified=true;
         Chunks->Global->moov_meta_ilst_Modified=true;
+
+        int8u Header[16];
+        int32u2BigEndian(Header, (int32u)(16+Value.size()));
+        int32u2BigEndian(Header+4, 0x64617461); //data
+        int32u2BigEndian(Header+8, 0x00000001); //UTF-8
+        int32u2BigEndian(Header+12, 0x00000000); //No locale
+        string Data=string((const char*)Header, 16)+Value;
+
+        // Replacing value
+        auto& Keys=Chunks->Global->moov_meta_keys->Keys;
+        auto& Items=Chunks->Global->moov_meta_ilst->Items;
+        for (auto& Item : Items)
+            if (Item.data_Size && Keys[Item.name-1].Is(Field))
+            {
+                Item.value.replace(Item.data_Pos, Item.data_Size, Data);
+                Item.data_Size=Data.size();
+                return true;
+            }
+
+        // Adding value, its key may be already present
+        size_t Key_Pos=0;
+        while (Key_Pos<Keys.size() && !Keys[Key_Pos].Is(Field))
+            Key_Pos++;
+        if (Key_Pos>=Keys.size())
+            Keys.push_back(mp4_Base::global::block_moov_meta_key(0x6D647461, Field)); //mdta
+        Items.push_back(mp4_Base::global::block_moov_meta_list((int32u)(Key_Pos+1), Data, Data.size()));
         return true;
     }
     else if (Field=="clef" || Field=="prof" || Field=="enof")
