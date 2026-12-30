@@ -4,6 +4,7 @@
 *  be found in the License.html file in the root of the source tree.
 */
 
+#include <stdint.h>
 #include <iostream>
 #include <iomanip>
 #include <sstream>
