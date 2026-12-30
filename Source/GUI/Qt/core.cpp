@@ -15,6 +15,16 @@
 #include "core.h"
 
 //---------------------------------------------------------------------------
+static Ztring FileName_ToZtring(const QString &FileName)
+{
+#ifdef UNICODE
+    return FileName.toStdWString();
+#else
+    return FileName.toLocal8Bit().constData();
+#endif
+}
+
+//---------------------------------------------------------------------------
 Core::Core()
 {
 }
@@ -26,7 +36,7 @@ FileInfo Core::Read_Data(const QString &FileName, bool CheckFileName)
 
     //Paring the file
     Current.H = QSharedPointer<mp4_Handler>(new mp4_Handler());
-    Current.H->Open(FileName.toLocal8Bit().constData());
+    Current.H->Open(FileName_ToZtring(FileName));
     if (Current.H->PerFile_Error.str().empty())
         Current.Valid = true;
 
@@ -160,7 +170,7 @@ bool Core::Save_File(const QString& FileName)
     const MetaDataType& New = It->MetaData;
 
     //The file may have been modified since it was read, e.g. it is in the list with another name
-    H->Open(FileName.toLocal8Bit().constData());
+    H->Open(FileName_ToZtring(FileName));
     if (!H->PerFile_Error.str().empty())
         return false;
 

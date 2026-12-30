@@ -4,6 +4,14 @@
 *  be found in the License.html file in the root of the source tree.
 */
 
+#if defined(_WIN32) && defined(UNICODE)
+    #ifndef NOMINMAX
+        #define NOMINMAX
+    #endif
+    #include <windows.h>
+    #include <shellapi.h>
+#endif
+
 #include "movedit_structure.h"
 
 #include <iostream>
@@ -41,8 +49,32 @@ static bool SplitTrackIndex(string& Value, size_t& Index)
     return !iss.fail() && !Value.empty();
 }
 
+#if defined(_WIN32) && defined(UNICODE)
+// Arguments in UTF-8, the ones of main() are in the encoding of the system, which does not have all characters
+static vector<string> Arguments_Get()
+{
+    vector<string> Arguments;
+    int Count=0;
+    LPWSTR* Values=CommandLineToArgvW(GetCommandLineW(), &Count);
+    for (int i=0; i<Count; i++)
+        Arguments.push_back(Ztring(Values[i]).To_UTF8());
+    LocalFree(Values);
+
+    return Arguments;
+}
+#endif
+
 int main(int argc, char* argv[])
 {
+#if defined(_WIN32) && defined(UNICODE)
+    vector<string> Arguments=Arguments_Get();
+    vector<char*> Arguments_Pointers;
+    for (size_t i=0; i<Arguments.size(); i++)
+        Arguments_Pointers.push_back(&Arguments[i][0]);
+    argc=(int)Arguments_Pointers.size();
+    argv=Arguments_Pointers.data();
+#endif
+
     if (argc < 2)
         return Usage();
 
@@ -689,7 +721,7 @@ int main(int argc, char* argv[])
         //if (AdID_Requested)
         {
             mp4_Handler* H=new mp4_Handler;
-            if (!H->Open(Item.To_Local()))
+            if (!H->Open(Item))
             {
                 cout << " Can not open file: " << H->Errors.str() << endl;
                 ToReturn = ReturnValue_ERROR;
@@ -780,7 +812,7 @@ int main(int argc, char* argv[])
             string Old_Registry = H->Get("com.universaladid.idregistry");
             string Old_Value = H->Get("com.universaladid.idvalue");
             AdID AdID_Content_Temp=AdID_Content;
-            AdID_Content_Temp.SetName(ItemName->To_Local());
+            AdID_Content_Temp.SetName(ItemName->To_UTF8());
             bool OK;
             if (H->Errors.str().empty())
                 OK = AdID_Content_Temp.Validate();
@@ -1265,7 +1297,7 @@ int main(int argc, char* argv[])
         string Error;
         while (getline(Errors, Error))
         {
-            cout << H->FileName_Get() << ": " << Error << endl;
+            cout << H->FileName_Get().To_Local() << ": " << Error << endl;
             ToReturn = ReturnValue_ERROR;
         }
     }

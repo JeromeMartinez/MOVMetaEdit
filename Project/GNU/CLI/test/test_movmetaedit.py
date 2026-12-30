@@ -496,7 +496,7 @@ class Files(TestCase):
         self.assertEqual(self.read(), mdat_first(video(pasp(9, 10))))
 
     def test_names(self):
-        for name in "\u00e9t\u00e9.mov", "a b.mov", "none", ".mov":
+        for name in "\u00e9t\u00e9.mov", "\u65e5\u672c.mov", "a b.mov", "none", ".mov":
             for locale in "C.UTF-8", "C", "missing":
                 with self.subTest(name=name, locale=locale):
                     self.write(mdat_first(video()), name)

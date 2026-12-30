@@ -434,6 +434,26 @@ private slots:
     }
 
     //---------------------------------------------------------------------------
+    // Characters out of the encoding of the system were lost on Windows
+    void File_Names()
+    {
+        const QStringList Names = QStringList() << "a b.mov" << QString::fromUtf8("\xC3\xA9t\xC3\xA9.mov") << QString::fromUtf8("\xE6\x97\xA5\xE6\x9C\xAC.mov");
+        for (int Pos = 0; Pos < Names.size(); Pos++)
+        {
+            const QString File = Write(Names[Pos]);
+            Core C;
+            C.Open_Files(File);
+            QVERIFY2(C.Get_Files()->value(File).Valid, qPrintable(File));
+            C.Get_MetaData(File)->clef = "788x576";
+            QVERIFY2(C.Save_File(File), qPrintable(File));
+
+            Core C2;
+            C2.Open_Files(File);
+            QCOMPARE(C2.Get_MetaData(File)->clef, QString("788x576"));
+        }
+    }
+
+    //---------------------------------------------------------------------------
     void Save_data()
     {
         QTest::addColumn<int>("Column");

@@ -960,7 +960,7 @@ mp4_Handler::~mp4_Handler ()
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-bool mp4_Handler::Open(const string &FileName)
+bool mp4_Handler::Open(const Ztring &FileName)
 {
     //Init
     PerFile_Error.str(string());
@@ -970,12 +970,12 @@ bool mp4_Handler::Open(const string &FileName)
     
     //Global info
     delete Chunks; Chunks=new mp4();
-    Chunks->Global->File_Name.From_Local(FileName);
+    Chunks->Global->File_Name=FileName;
 
     //Opening file
     if (!File::Exists(Chunks->Global->File_Name) || !Chunks->Global->In.Open(Chunks->Global->File_Name))
     {
-        Errors<<FileName<<": File does not exist"<<endl;
+        Errors<<FileName.To_Local()<<": File does not exist"<<endl;
         PerFile_Error<<"File does not exist";
         return false;
     }
@@ -3133,9 +3133,9 @@ string mp4_Handler::Trace_Get()
 }
 
 //---------------------------------------------------------------------------
-string mp4_Handler::FileName_Get()
+Ztring mp4_Handler::FileName_Get()
 {
-    return Chunks->Global->File_Name.To_Local();
+    return Chunks->Global->File_Name;
 }
 
 //---------------------------------------------------------------------------

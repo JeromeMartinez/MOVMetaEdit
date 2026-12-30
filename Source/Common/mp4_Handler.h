@@ -37,7 +37,7 @@ public:
     
     //---------------------------------------------------------------------------
     //I/O
-    bool            Open            (const string &FileName);
+    bool            Open            (const Ztring &FileName);
     bool            Save            ();
 
     //---------------------------------------------------------------------------
@@ -54,7 +54,7 @@ public:
     //---------------------------------------------------------------------------
     //Info
     string          Trace_Get();
-    string          FileName_Get();
+    Ztring          FileName_Get();
     string          FileDate_Get();
     float           Progress_Get();
     void            Progress_Clear();
