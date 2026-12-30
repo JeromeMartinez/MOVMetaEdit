@@ -517,12 +517,12 @@ public:
                 NumberOfEntries=0;
             }
         };
-        struct block_moov_trak_mdia_minf_stbl_stco
+        struct block_moov_trak_mdia_minf_stbl_stco // Or co64
         {
 
             int8u Version;
             int32u Flags;
-            vector<int32u> Entries;
+            vector<int64u> Entries;
 
             block_moov_trak_mdia_minf_stbl_stco()
             {

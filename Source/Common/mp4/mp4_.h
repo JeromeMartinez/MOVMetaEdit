@@ -50,6 +50,7 @@ namespace Elements
     const uint32_t moov_trak_mdia_minf_stbl = 0x7374626C;
     const uint32_t moov_trak_mdia_minf_stbl_stsd = 0x73747364;
     const uint32_t moov_trak_mdia_minf_stbl_stco = 0x7374636F;
+    const uint32_t moov_trak_mdia_minf_stbl_co64 = 0x636F3634;
     const uint32_t moov_trak_mdia_minf_stbl_stsc = 0x73747363;
     const uint32_t moov_trak_mdia_minf_stbl_stsz = 0x7374737A;
     const uint32_t moov_trak_mdia_minf_stbl_stts = 0x73747473;
@@ -153,6 +154,7 @@ CHUNK_I(4, moov_trak_mdia_minf);
 CHUNK_I(5, moov_trak_mdia_minf_stbl);
 CHUNK_M(6, moov_trak_mdia_minf_stbl_stsd);
 CHUNK_W(6, moov_trak_mdia_minf_stbl_stco);
+CHUNK_W(6, moov_trak_mdia_minf_stbl_co64);
 CHUNK_W(6, moov_trak_mdia_minf_stbl_stsc);
 CHUNK_W(6, moov_trak_mdia_minf_stbl_stsz);
 CHUNK_W(6, moov_trak_mdia_minf_stbl_stts);

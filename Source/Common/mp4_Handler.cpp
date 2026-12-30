@@ -1224,7 +1224,7 @@ bool mp4_Handler::Save()
                                                              Elements::moov_trak_mdia_minf_stbl,
                                                              Elements::moov_trak_mdia_minf_stbl_stsz);
 
-                // stco
+                // stco or co64
                 mp4_Base::global::block_moov_trak_mdia_minf_stbl_stco* stco=Chunks->Global->moov_trak_mdia_minf_stbl_stco[(int64u)-1];
                 Chunks->Global->moov_trak_mdia_minf_stbl_stco.erase((int64u)-1);
                 Chunks->Global->moov_trak_mdia_minf_stbl_stco[trak_Index]=stco;
@@ -1232,7 +1232,7 @@ bool mp4_Handler::Save()
                 Chunks->Subs[Pos]->Subs[NewChunkPos]->Modify(Elements::moov_trak_mdia,
                                                              Elements::moov_trak_mdia_minf,
                                                              Elements::moov_trak_mdia_minf_stbl,
-                                                             Elements::moov_trak_mdia_minf_stbl_stco);
+                                                             stco->Entries[0]>0xFFFFFFFF?Elements::moov_trak_mdia_minf_stbl_co64:Elements::moov_trak_mdia_minf_stbl_stco);
 
                 break;
             }
@@ -1769,7 +1769,7 @@ string mp4_Handler::Get(const string &Field)
 
             // Read the frame count from file
             int64u FileOffset=Chunks->Global->moov_trak_mdia_minf_stbl_stco[TimeCodeTrack_Index]->Entries[0];
-            if (FileOffset+4 > Chunks->Global->File_Size)
+            if (Chunks->Global->File_Size<4 || FileOffset>Chunks->Global->File_Size-4)
                 return "Present";
 
             File F;
@@ -2456,8 +2456,10 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
                 return false;
             }
 
-            if (Chunks->Global->moov_trak_mdia_minf_stbl_stco[TimeCodeTrack_Index]->Entries[0] < Chunks->Global->mdat->File_Offset_Begin ||
-                Chunks->Global->moov_trak_mdia_minf_stbl_stco[TimeCodeTrack_Index]->Entries[0]+4 > Chunks->Global->mdat->File_Offset_End)
+            int64u SampleOffset=Chunks->Global->moov_trak_mdia_minf_stbl_stco[TimeCodeTrack_Index]->Entries[0];
+            if (SampleOffset<Chunks->Global->mdat->File_Offset_Begin ||
+                SampleOffset>Chunks->Global->mdat->File_Offset_End ||
+                Chunks->Global->mdat->File_Offset_End-SampleOffset<4)
             {
                 PerFile_Error << "Cannot set tmcd; stco entry of the timecode track points outside of the mdat box";
                 return false;

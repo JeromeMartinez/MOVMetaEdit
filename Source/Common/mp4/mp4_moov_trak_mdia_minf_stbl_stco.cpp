@@ -18,7 +18,7 @@ void mp4_moov_trak_mdia_minf_stbl_stco::Read_Internal ()
     Chunk.trak_Index=Global->moov_trak.size()-1;
 
     if (Global->moov_trak_mdia_minf_stbl_stco.count(Chunk.trak_Index))
-        throw exception_read_block("2 moov trak mdia minf stbl stco blocks");
+        throw exception_read_block("2 moov trak mdia minf stbl stco/co64 blocks");
 
     Global->moov_trak_mdia_minf_stbl_stco[Chunk.trak_Index]=new global::block_moov_trak_mdia_minf_stbl_stco();
 
@@ -32,8 +32,9 @@ void mp4_moov_trak_mdia_minf_stbl_stco::Read_Internal ()
     Global->moov_trak_mdia_minf_stbl_stco[Chunk.trak_Index]->Entries.reserve(EntryCount);
     for (size_t Pos=0; Pos<EntryCount; Pos++)
     {
-        Global->moov_trak_mdia_minf_stbl_stco[Chunk.trak_Index]->Entries.push_back(0);
-        Get_B4(Global->moov_trak_mdia_minf_stbl_stco[Chunk.trak_Index]->Entries.back());
+        int32u Offset;
+        Get_B4(Offset);
+        Global->moov_trak_mdia_minf_stbl_stco[Chunk.trak_Index]->Entries.push_back(Offset);
     }
 }
 
@@ -65,7 +66,7 @@ void mp4_moov_trak_mdia_minf_stbl_stco::Modify_Internal()
     Put_B3(Global->moov_trak_mdia_minf_stbl_stco[Chunk.trak_Index]->Flags);
     Put_B4(EntryCount);
     for (int32u Pos=0; Pos<EntryCount; Pos++)
-        Put_B4(Global->moov_trak_mdia_minf_stbl_stco[Chunk.trak_Index]->Entries[Pos]);
+        Put_B4((int32u)Global->moov_trak_mdia_minf_stbl_stco[Chunk.trak_Index]->Entries[Pos]);
 
     Chunk.Content.IsModified=true;
     Chunk.Content.Size_IsModified=true;

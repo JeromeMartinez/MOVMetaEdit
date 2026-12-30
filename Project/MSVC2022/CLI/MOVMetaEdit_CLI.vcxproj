@@ -38,6 +38,7 @@
     <ClCompile Include="..\..\..\Source\Common\mp4\mp4_moov_trak_mdia_minf.cpp" />
     <ClCompile Include="..\..\..\Source\Common\mp4\mp4_moov_trak_mdia_minf_stbl.cpp" />
     <ClCompile Include="..\..\..\Source\Common\mp4\mp4_moov_trak_mdia_minf_stbl_stsd.cpp" />
+    <ClCompile Include="..\..\..\Source\Common\mp4\mp4_moov_trak_mdia_minf_stbl_co64.cpp" />
     <ClCompile Include="..\..\..\Source\Common\mp4\mp4_moov_trak_mdia_minf_stbl_stco.cpp" />
     <ClCompile Include="..\..\..\Source\Common\mp4\mp4_moov_trak_mdia_minf_stbl_stsc.cpp" />
     <ClCompile Include="..\..\..\Source\Common\mp4\mp4_moov_trak_mdia_minf_stbl_stsz.cpp" />

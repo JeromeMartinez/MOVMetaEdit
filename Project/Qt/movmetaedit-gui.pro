@@ -76,6 +76,7 @@ SOURCES += \
         ../../Source/Common/mp4/mp4_moov_trak_mdia_minf.cpp \
         ../../Source/Common/mp4/mp4_moov_trak_mdia_minf_stbl.cpp \
         ../../Source/Common/mp4/mp4_moov_trak_mdia_minf_stbl_stsd.cpp \
+        ../../Source/Common/mp4/mp4_moov_trak_mdia_minf_stbl_co64.cpp \
         ../../Source/Common/mp4/mp4_moov_trak_mdia_minf_stbl_stco.cpp \
         ../../Source/Common/mp4/mp4_moov_trak_mdia_minf_stbl_stsc.cpp \
         ../../Source/Common/mp4/mp4_moov_trak_mdia_minf_stbl_stsz.cpp \

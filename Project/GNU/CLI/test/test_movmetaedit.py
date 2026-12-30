@@ -157,7 +157,8 @@ def stbl(description, samples=10, duration=1000, sample_size=10, offset=0, stts=
     return atom(b"stbl", description, stts or table(b"stts", (samples, duration)),
                 table(b"stsc", (1, samples, 1)),
                 full_atom(b"stsz", struct.pack(">II", sample_size, samples)),
-                table(b"stco", (offset,)))
+                full_atom(b"co64", struct.pack(">IQ", 1, offset)) if offset > 0xFFFFFFFF
+                else table(b"stco", (offset,)))
 
 
 def trak(kind, media_header, sample_table, *tail, id, header=None, language=0, media=None,
@@ -326,14 +327,16 @@ class TestCase(unittest.TestCase):
                 rows[-1].setdefault("Tracks", []).append(cells[1:])
         return rows
 
+    def check_data(self, data, expected):
+        if data != expected:
+            self.assertEqual(dump(data), dump(expected), self.output)
+        self.assertEqual(data, expected)
+
     def check(self, data, args, expected, code=OK):
         """Modify, then check the whole file"""
         self.write(data)
         self.assertEqual(self.run_cli(*args), code, self.output)
-        result = self.read()
-        if result != expected:
-            self.assertEqual(dump(result), dump(expected), self.output)
-        self.assertEqual(result, expected)
+        self.check_data(self.read(), expected)
         return self.rows()
 
     def check_unchanged(self, data, *args, code=OK):
@@ -1105,6 +1108,27 @@ class Timecode(TestCase):
             b"", video(tail=[tref(3)]), audio(),
             self.created(offset=len(moov_first(padding, *before))), header=mvhd(4))[:-len(MDAT)]
             + atom(b"mdat", media))
+
+    def test_more_than_4_gb(self):
+        # The offset of the timecode was truncated to 32 bits, and the 64-bit offsets were ignored
+        media = 5 << 30
+        end = len(FTYP) + 16 + media
+        sizes = [struct.pack(">I4sQ", 1, b"mdat", 16 + media + added) for added in (0, 4)]
+        with open(self.path(), "wb") as file:  # Sparse file
+            file.write(FTYP + sizes[0])
+            file.seek(end)
+            file.write(moov(video(), audio()))
+        if getattr(os.stat(self.path()), "st_blocks", 0) * 512 > media / 2:
+            self.skipTest("no sparse file")
+        content = moov(video(tail=[tref(3)]), audio(), self.created(offset=end), header=mvhd(4))
+        for timecode, number in ("01:00:00:00", 90000), ("02:00:00:00", 180000):
+            self.assertEqual(self.run_cli("--timecode", timecode), OK, self.output)
+            self.assertEqual(self.rows()[0]["TimeCode"], timecode)
+            with open(self.path(), "rb") as file:
+                self.assertEqual(file.read(len(FTYP) + 16), FTYP + sizes[1])
+                file.seek(end)
+                self.assertEqual(file.read(4), struct.pack(">I", number))
+                self.check_data(file.read(), content)
 
     def test_id_of_created_track(self):
         # Was the count of tracks + 1, so maybe the ID of another track, and mvhd was not updated
