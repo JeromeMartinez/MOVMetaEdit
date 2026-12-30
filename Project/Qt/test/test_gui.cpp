@@ -496,6 +496,54 @@ private slots:
     }
 
     //---------------------------------------------------------------------------
+    void Not_Valid_data()
+    {
+        QTest::addColumn<int>("Column");
+        QTest::addColumn<QString>("Valid");
+        QTest::addColumn<QStringList>("Not_Valid");
+
+        QTest::newRow("clef") << (int)TechTableWidget::CLEF_COLUMN << "788x576" << (QStringList() << "788" << "788x" << "788x65536");
+        QTest::newRow("pasp") << (int)TechTableWidget::PASP_COLUMN << "59:54" << (QStringList() << "59" << "59:" << "59:4294967296");
+        QTest::newRow("w-scale") << (int)TechTableWidget::WSCL_COLUMN << "0.9" << (QStringList() << "" << "32768" << "1e");
+        QTest::newRow("gama") << (int)TechTableWidget::GAMA_COLUMN << "2.2" << (QStringList() << "65536" << "1e");
+        QTest::newRow("clap") << (int)TechTableWidget::CLAP_COLUMN << "704,576,-1:2,0" << (QStringList() << "704" << "704,576," << "704,576,-1:,0");
+        QTest::newRow("primaries") << (int)TechTableWidget::DPRI_COLUMN << "0.680,0.320,0.265,0.690,0.150,0.060,0.313,0.329"
+            << (QStringList() << "2,0.320,0.265,0.690,0.150,0.060,0.313,0.329" << "1e,0.320,0.265,0.690,0.150,0.060,0.313,0.329");
+        QTest::newRow("luminance") << (int)TechTableWidget::DLUM_COLUMN << "1000,0.005" << (QStringList() << "1000000,0.005" << "1000,1e");
+        QTest::newRow("light level") << (int)TechTableWidget::MCLL_COLUMN << "1000" << (QStringList() << "65536" << "1e");
+    }
+
+    // Editor is closed with a not complete or not valid text
+    void Not_Valid()
+    {
+        QFETCH(int, Column);
+        QFETCH(QString, Valid);
+        QFETCH(QStringList, Not_Valid);
+
+        const QString File = Write("test.mov");
+        Core C;
+        TechTableWidget Table(0);
+        Table.Setup(&C);
+        Table.show();
+        C.Open_Files(File);
+        Table.Update_Table();
+        const QString Start = Table.item(0, Column)->text();
+        for (int Pos = 0; Pos < Not_Valid.size(); Pos++)
+        {
+            QVERIFY(Edit(Table, File, Column, Not_Valid[Pos]));
+            QCOMPARE(Table.item(0, Column)->text(), Start);
+            QVERIFY(!(*C.Get_Files())[File].Modified());
+        }
+        QVERIFY(Edit(Table, File, Column, Valid));
+        for (int Pos = 0; Pos < Not_Valid.size(); Pos++)
+        {
+            QVERIFY(Edit(Table, File, Column, Not_Valid[Pos]));
+            QCOMPARE(Table.item(0, Column)->text(), Valid);
+        }
+        QVERIFY(C.Save_File(File));
+    }
+
+    //---------------------------------------------------------------------------
     void Hdr_data()
     {
         QTest::addColumn<QString>("Primaries");

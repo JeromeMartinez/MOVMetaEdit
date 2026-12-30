@@ -1736,19 +1736,36 @@ void TechTableWidget::On_Value_Changed(int Row)
     if(!MetaData)
         return;
 
-    MetaData->clef = item(Row, CLEF_COLUMN)->data(Qt::EditRole).toString();
-    MetaData->prof = item(Row, PROF_COLUMN)->data(Qt::EditRole).toString();
-    MetaData->enof = item(Row, ENOF_COLUMN)->data(Qt::EditRole).toString();
-    MetaData->pasp = item(Row, PASP_COLUMN)->data(Qt::EditRole).toString();
-    MetaData->wscl = item(Row, WSCL_COLUMN)->data(Qt::EditRole).toString();
+    // Text is not checked by the editor if it loses the focus, a value which is not valid is ignored
+    const struct
+    {
+        int Column;
+        const char* Field;
+        QString& Value;
+    }
+    Texts[] =
+    {
+        { CLEF_COLUMN, "clef",                              MetaData->clef },
+        { PROF_COLUMN, "prof",                              MetaData->prof },
+        { ENOF_COLUMN, "enof",                              MetaData->enof },
+        { PASP_COLUMN, "pasp",                              MetaData->pasp },
+        { WSCL_COLUMN, "wscale",                            MetaData->wscl },
+        { GAMA_COLUMN, "gama",                              MetaData->gama },
+        { CLAP_COLUMN, "clap",                              MetaData->clap },
+        { DPRI_COLUMN, "display_primaries",                 MetaData->mdcv_primaries },
+        { DLUM_COLUMN, "luminance",                         MetaData->mdcv_luminance },
+        { MCLL_COLUMN, "maximum_content_light_level",       MetaData->clli_maxcll },
+        { MFAL_COLUMN, "maximum_frame_average_light_level", MetaData->clli_maxfall },
+    };
+    for (auto& Text : Texts)
+    {
+        const QString Value = item(Row, Text.Column)->data(Qt::EditRole).toString();
+        vector<double> Numbers;
+        if (Value.isEmpty() ? Text.Column != WSCL_COLUMN : mp4_Numbers(Text.Field, Value.toStdString(), Numbers)) // w-scale can not be removed
+            Text.Value = Value;
+    }
     MetaData->fiel = item(Row, FIEL_COLUMN)->data(Qt::UserRole).toString();
     MetaData->colr = item(Row, COLR_COLUMN)->data(Qt::UserRole).toString();
-    MetaData->gama = item(Row, GAMA_COLUMN)->data(Qt::EditRole).toString();
-    MetaData->clap = item(Row, CLAP_COLUMN)->data(Qt::EditRole).toString();
-    MetaData->mdcv_primaries = item(Row, DPRI_COLUMN)->data(Qt::EditRole).toString();
-    MetaData->mdcv_luminance = item(Row, DLUM_COLUMN)->data(Qt::EditRole).toString();
-    MetaData->clli_maxcll = item(Row, MCLL_COLUMN)->data(Qt::EditRole).toString();
-    MetaData->clli_maxfall = item(Row, MFAL_COLUMN)->data(Qt::EditRole).toString();
     MetaData->chan = item(Row, CHAN_COLUMN)->data(Qt::UserRole).toString();
 
     emit Enable_Save();
