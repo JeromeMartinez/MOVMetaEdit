@@ -100,6 +100,9 @@ void ComboBoxDelegate::setEditorData(QWidget* Editor, const QModelIndex& Index) 
 
     MetaDataList* MetaData = C->Get_MetaData(FileName);
 
+    if(!MetaData)
+        return;
+
     for(MetaDataList::const_iterator It = MetaData->begin(); It != MetaData->end(); It++)
     {
         QString Registry = It.key();
@@ -123,6 +126,9 @@ void ComboBoxDelegate::setModelData(QWidget* Editor,
     QString Registry = ComboBox->currentText();
 
     MetaDataList* MetaData = C->Get_MetaData(FileName);
+
+    if(!MetaData)
+        return;
 
     QString Value = (*MetaData)[Registry];
 
