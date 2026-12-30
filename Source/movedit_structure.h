@@ -18,6 +18,7 @@ using namespace ZenLib;
 namespace Element
 {
 
+    const uint32_t cmov = 0x636D6F76;
     const uint32_t free = 0x66726565;
     const uint32_t ftyp = 0x66747970;
     const uint32_t mdat = 0x6D646174;

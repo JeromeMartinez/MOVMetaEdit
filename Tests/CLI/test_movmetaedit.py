@@ -558,6 +558,12 @@ class Malformed(TestCase):
             with self.subTest(data):
                 self.check_unchanged(data, "-p", "-w", code=WARNING)
 
+    def test_compressed_moov(self):
+        # File was considered as OK
+        cmov = atom(b"cmov", atom(b"dcom", b"zlib"), atom(b"cmvd", bytes(100)))
+        self.check_unchanged(FTYP + MDAT + atom(b"moov", cmov), "-p", code=WARNING)
+        self.assertEqual(self.rows(), [["test.mov", "", "", "", "", "", ""]])
+
     def test_two_moov(self):
         self.check_unchanged(mdat_first(video()) + moov(video()), "-p", code=WARNING)
 

@@ -209,6 +209,10 @@ void Structure::moov(atom* Up)
 
         switch (Item->Code)
         {
+            case Element::cmov:
+                cout << " Compressed moov atom, not supported" << endl;
+                IsOk = false;
+                break;
             case Element::trak: moov_trak(Item); break;
             default:;
         }
