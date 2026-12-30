@@ -134,8 +134,10 @@ void ComboBoxDelegate::setModelData(QWidget* Editor,
 
     QString Value = (*MetaData)[Registry];
 
+    //If the table is sorted, the row may be moved by the first modification
+    QPersistentModelIndex Value_Index(Index.sibling(Index.row(), VALUE_COLUMN));
     Model->setData(Index, Registry);
-    Model->setData(Index.sibling(Index.row(), VALUE_COLUMN), Value);
+    Model->setData(Value_Index, Value);
 }
 
 //---------------------------------------------------------------------------
@@ -200,10 +202,13 @@ void ItemDelegate::setModelData(QWidget* Editor,
             return;
 
         MetaData->insert(Registry, Value);
+
+        //If the table is sorted, the row may be moved by the modification
+        QPersistentModelIndex Current_Index(Index);
         Model->setData(Index, Value);
 
         (*C->Get_Files())[FileName].Modified = true;
-        emit Value_Changed(Index.row());
+        emit Value_Changed(Current_Index.row());
     }
 }
 
@@ -253,11 +258,16 @@ void TableWidget::Set_Modified(int Row, bool Modified)
     if(Row < 0 || Row >= this->rowCount())
         return;
 
+    //If the table is sorted, the row may be moved by the first modification
+    QList<QTableWidgetItem*> Items;
     for(int Col = 0; Col < this->columnCount(); Col++)
+        Items.append(this->item(Row, Col));
+
+    for(int Col = 0; Col < Items.size(); Col++)
     {
-        QFont Font = this->item(Row, Col)->font();
+        QFont Font = Items[Col]->font();
         Font.setBold(Modified);
-        this->item(Row, Col)->setFont(Font);
+        Items[Col]->setFont(Font);
     }
 }
 

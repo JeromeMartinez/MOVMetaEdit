@@ -195,6 +195,54 @@ private slots:
         QCOMPARE((int)Table.horizontalHeader()->sortIndicatorOrder(), Order);
     }
 
+    void Edit_Sorted_data()
+    {
+        Table_Sorted_data();
+    }
+
+    // The row was moved by the first modified cell, next ones were in the wrong row
+    void Edit_Sorted()
+    {
+        QFETCH(int, Column);
+        QFETCH(int, Order);
+
+        const char* const Names[] = { "/1.mov", "/2.mov", "/3.mov" };
+        for(int Pos = 0; Pos < 3; Pos++)
+        {
+            Core C;
+            TableWidget Table(0);
+            Table.Setup(&C);
+            for(int Pos2 = 0; Pos2 < 3; Pos2++)
+            {
+                C.Dummy_Handler(Names[Pos2]);
+                C.Get_MetaData(Names[Pos2])->insert("ad-id.org", QString("AAAA000000%1").arg(Pos2));
+                C.Get_MetaData(Names[Pos2])->insert("other", QString("Z%1").arg(3 - Pos2));
+                C.Get_MetaData(Names[Pos2])->insert("0", QString("0%1").arg(Pos2));
+            }
+            Table.Update_Table();
+            Table.setSortingEnabled(true);
+            Table.sortByColumn(Column, (Qt::SortOrder)Order);
+            QCOMPARE(Difference(Table, C), QString());
+
+            const char* const Registries[] = { "other", "0", "ad-id.org" };
+            for(int Pos2 = 0; Pos2 < 3; Pos2++)
+            {
+                QVERIFY(Edit(Table, Names[Pos], REGISTRY_COLUMN, Registries[Pos2]));
+                QCOMPARE(Difference(Table, C), QString());
+                QCOMPARE(Table.item(Row(Table, Names[Pos]), REGISTRY_COLUMN)->text(), QString(Registries[Pos2]));
+            }
+
+            const char* const Values[] = { "ZZZZ1234567", "AAAA0000000" };
+            for(int Pos2 = 0; Pos2 < 2; Pos2++)
+            {
+                QVERIFY(Edit(Table, Names[Pos], VALUE_COLUMN, Values[Pos2]));
+                QCOMPARE(C.Get_MetaData(Names[Pos])->value("ad-id.org"), QString(Values[Pos2]));
+                QVERIFY(C.Get_Files()->value(Names[Pos]).Modified);
+                QCOMPARE(Difference(Table, C), QString());
+            }
+        }
+    }
+
     // Row just after the last one was accepted
     void Table_Set_Modified_Out_Of_Range()
     {
@@ -298,6 +346,30 @@ public slots:
     }
 
 private:
+    static int Row(TableWidget& Table, const QString& Name)
+    {
+        QList<QTableWidgetItem*> Items = Table.findItems(Name, Qt::MatchExactly);
+        return Items.size() == 1 ? Items[0]->row() : -1;
+    }
+
+    // Same calls as when the user edits a cell
+    static bool Edit(TableWidget& Table, const QString& Name, int Column, const QString& Text)
+    {
+        QModelIndex Index = Table.model()->index(Row(Table, Name), Column);
+        QAbstractItemDelegate* Delegate = Table.itemDelegateForColumn(Column);
+        if(!Index.isValid() || !Delegate)
+            return false;
+
+        QScopedPointer<QWidget> Editor(Delegate->createEditor(0, QStyleOptionViewItem(), Index));
+        Delegate->setEditorData(Editor.data(), Index);
+        if(QComboBox* ComboBox = qobject_cast<QComboBox*>(Editor.data()))
+            ComboBox->setCurrentIndex(ComboBox->findText(Text));
+        else if(QLineEdit* LineEdit = qobject_cast<QLineEdit*>(Editor.data()))
+            LineEdit->setText(Text);
+        Delegate->setModelData(Editor.data(), Table.model(), Index);
+        return true;
+    }
+
     QList<QMessageBox::StandardButton> Answers;
 };
 
