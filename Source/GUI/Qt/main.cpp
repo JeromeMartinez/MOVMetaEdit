@@ -27,6 +27,7 @@ int main(int argc, char *argv[])
 
     setlocale(LC_NUMERIC, "C");
 
+    w.Open_Files(a.arguments().mid(1));
     w.show();
 
     return a.exec();

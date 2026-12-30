@@ -134,6 +134,20 @@ MainWindow::~MainWindow()
 }
 
 //---------------------------------------------------------------------------
+void MainWindow::Open_Files(const QStringList& Names)
+{
+    for(int Pos = 0; Pos < Names.size(); Pos++)
+    {
+        //Desktop environments may provide an URL
+        QString Name = Names[Pos].startsWith("file:") ? QUrl(Names[Pos]).toLocalFile() : Names[Pos];
+        C->Open_Files(QDir::cleanPath(QFileInfo(Name).absoluteFilePath()));
+    }
+
+    Ui->Tech_Table_Widget->Update_Table();
+    Ui->Table_Widget->Update_Table();
+}
+
+//---------------------------------------------------------------------------
 void MainWindow::dragEnterEvent(QDragEnterEvent* Event)
 {
     Event->acceptProposedAction();

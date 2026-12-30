@@ -1006,6 +1006,21 @@ private slots:
         QCOMPARE(Messages.size(), 1);
         QCOMPARE(Table->rowCount(), 0);
     }
+
+    //---------------------------------------------------------------------------
+    // File names, URLs and directories
+    void Command_Line()
+    {
+        QVERIFY(QDir(Dir->path()).mkdir("dir"));
+        const QStringList Files(QStringList() << Write("a.mov") << Write("b c#%20.mov") << Write("dir/d.mov") << Write("dir/e.mov"));
+        const QString Current = QDir::currentPath();
+        QVERIFY(QDir::setCurrent(Dir->path()));
+        MainWindow Window;
+        Window.Open_Files(QStringList() << "a.mov" << "./a.mov" << QUrl::fromLocalFile(Files[1]).toString(QUrl::FullyEncoded) << "dir" << "missing.mov");
+        QVERIFY(QDir::setCurrent(Current));
+        QCOMPARE(Names(*Window.findChild<TechTableWidget*>()), Files);
+        QCOMPARE(Names(*Window.findChild<TableWidget*>()), Files);
+    }
 };
 
 //***************************************************************************
