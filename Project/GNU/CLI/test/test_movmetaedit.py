@@ -911,7 +911,9 @@ class HdrMetadata(TestCase):
 
     def test_no_light_level(self):
         self.write_xml(self.display(7, 1000), levels="")
-        self.check(self.content(1), ["--from", "test.xml"], self.content(1000))
+        row, = self.check(self.content(1), ["--from", "test.xml"], self.content(1000))
+        self.assertEqual([row[c + " M"] for c in ("Luminance", "Max content light lev.",
+                                                  "Max frame avg. light lev.")], ["Y", "", ""])
 
     def test_light_levels(self):
         cll, fall = "<MaxCLL>1000</MaxCLL>", "<MaxFALL>400</MaxFALL>"

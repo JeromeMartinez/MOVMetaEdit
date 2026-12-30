@@ -941,6 +941,7 @@ mp4_Handler::mp4_Handler ()
     Overwrite_Reject=false;
     NewChunksAtTheEnd=false;
     HdrDataFromXmlId=(size_t)-1;
+    HdrDataFromXmlHasLightLevels=true;
 
     //Internal
     Chunks=NULL;
@@ -2321,12 +2322,12 @@ bool mp4_Handler::Set_Internal(const string &Field, const string &Value, bool Si
 
         // 0 is the value of an unknown light level
         string MaxCLL="0", MaxFALL="0";
-        bool clli=false;
+        HdrDataFromXmlHasLightLevels=false;
         if (!tfsxml_last_named(&tfsxml_priv, &result, "Level6") && !tfsxml_enter(&tfsxml_priv))
         {
             bool MaxCLL_Present=Text_Get(tfsxml_priv, "MaxCLL", MaxCLL);
             bool MaxFALL_Present=Text_Get(tfsxml_priv, "MaxFALL", MaxFALL);
-            clli=MaxCLL_Present || MaxFALL_Present;
+            HdrDataFromXmlHasLightLevels=MaxCLL_Present || MaxFALL_Present;
         }
 
         tfsxml_priv = tfsxml_priv_backup;
@@ -2398,7 +2399,7 @@ bool mp4_Handler::Set_Internal(const string &Field, const string &Value, bool Si
             return true;
 
         return Set("display_primaries", Primaries) && Set("luminance", Luminance) &&
-               (!clli || (Set("maximum_content_light_level", MaxCLL) && Set("maximum_frame_average_light_level", MaxFALL)));
+               (!HdrDataFromXmlHasLightLevels || (Set("maximum_content_light_level", MaxCLL) && Set("maximum_frame_average_light_level", MaxFALL)));
     }
     else if (Field=="clap")
     {

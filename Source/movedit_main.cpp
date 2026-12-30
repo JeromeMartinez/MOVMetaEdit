@@ -1134,15 +1134,16 @@ int main(int argc, char* argv[])
                luminance.insert(0, 19 - luminance.size(), ' ');
              cout << luminance << "|" << ((!luminance_New.empty() || !hdr_data_from_xml_New.empty() || mdcv_Delete) ? ((OK && luminance_OK) ? "Y" : "N") : " ") << "|";
 
+            bool clli_FromXml = !hdr_data_from_xml_New.empty() && H->HdrDataFromXmlHasLightLevels;
             string maximum_content_light_level = H->Get("maximum_content_light_level");
             if (maximum_content_light_level.size() < 26)
                maximum_content_light_level.insert(0, 26 - maximum_content_light_level.size(), ' ');
-             cout << maximum_content_light_level << "|" << ((!maximum_content_light_level_New.empty() || !hdr_data_from_xml_New.empty() || clli_Delete) ? ((OK && maximum_content_light_level_OK) ? "Y" : "N") : " ") << "|";
+             cout << maximum_content_light_level << "|" << ((!maximum_content_light_level_New.empty() || clli_FromXml || clli_Delete) ? ((OK && maximum_content_light_level_OK) ? "Y" : "N") : " ") << "|";
 
             string maximum_frame_average_light_level = H->Get("maximum_frame_average_light_level");
             if (maximum_frame_average_light_level.size() < 26)
                maximum_frame_average_light_level.insert(0, 26 - maximum_frame_average_light_level.size(), ' ');
-             cout << maximum_frame_average_light_level << "|" << ((!maximum_frame_average_light_level_New.empty() || !hdr_data_from_xml_New.empty() || clli_Delete) ? ((OK && maximum_frame_average_light_level_OK) ? "Y" : "N") : " ") << "|";
+             cout << maximum_frame_average_light_level << "|" << ((!maximum_frame_average_light_level_New.empty() || clli_FromXml || clli_Delete) ? ((OK && maximum_frame_average_light_level_OK) ? "Y" : "N") : " ") << "|";
 
             string wscale = H->Get("wscale");
             if (wscale.size() < 7)

@@ -68,6 +68,7 @@ public:
     bool            Overwrite_Reject;
     bool            NewChunksAtTheEnd;
     size_t          HdrDataFromXmlId;
+    bool            HdrDataFromXmlHasLightLevels; // Filled when "hdr_data_from_xml" is set
     void            Options_Update();
 
     //---------------------------------------------------------------------------
