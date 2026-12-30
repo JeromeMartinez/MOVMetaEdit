@@ -435,6 +435,15 @@ class Files(TestCase):
             self.write(mdat_first(video()), name)
         self.assertEqual(self.run_cli("-p", "9:10", names=names), OK, self.output)
 
+    def test_other_files(self):
+        # Was deleted
+        self.write(b"content", "test.mov.tmp")
+        for args in [], ["-p", "9:10"], ["--adid", "ABCD1234000H"]:
+            self.write(mdat_first(video()))
+            self.assertEqual(self.run_cli(*args), OK, self.output)
+            self.assertEqual(sorted(os.listdir(self.dir)), ["test.mov", "test.mov.tmp"])
+            self.assertEqual(self.read("test.mov.tmp"), b"content")
+
     @unittest.skipUnless(resource, "resource limits are not available")
     def test_many_files(self):
         names = ["%d.mov" % i for i in range(40)]

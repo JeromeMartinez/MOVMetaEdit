@@ -1313,18 +1313,6 @@ bool mp4_Handler::Save()
         return false;
     }
 
-    //Old temporary file
-    #if MASTORE
-    if ((Chunks->Global->Temp_Path.size() && (Chunks->Global->Temp_Name.size() && File::Exists(Chunks->Global->Temp_Path+Chunks->Global->Temp_Name) && !File::Delete(Chunks->Global->Temp_Path+Chunks->Global->Temp_Name))
-    #else
-    if (File::Exists(Chunks->Global->File_Name+__T(".tmp")) && !File::Delete(Chunks->Global->File_Name+__T(".tmp")))
-    #endif
-    {
-        Errors<<Chunks->Global->File_Name.To_Local()<<": Old temporary file can't be deleted"<<endl;
-        PerFile_Error<<"Old temporary file can't be deleted";
-        return false;
-    }
-
     #ifdef MACSTORE
     if (Chunks->Global->Temp_Name.size())
         Chunks->Global->Temp_Name=__T("");
@@ -1360,8 +1348,6 @@ bool mp4_Handler::Save()
 
             Chunks->Global->Temp_Path=__T("");
         }
-        #else
-        File::Delete(Chunks->Global->File_Name+__T(".tmp"));
         #endif
         CriticalSectionLocker(Chunks->Global->CS);
         File_IsCanceled=true;
