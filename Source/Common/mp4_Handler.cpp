@@ -37,6 +37,8 @@ const string mp4_Handler_EmptyZtring_Const; //Use it when we can't return a refe
 static const size_t mp4_mdcv_Primaries_Order[8]={4, 5, 0, 1, 2, 3, 6, 7};
 
 //---------------------------------------------------------------------------
+static const uint16_t mp4_mdhd_Languages_Gap_Begin=95;
+static const uint16_t mp4_mdhd_Languages_Gap_End=128;
 static const vector<string> mp4_mdhd_Languages=
 {
     "en", // English
@@ -134,7 +136,7 @@ static const vector<string> mp4_mdhd_Languages=
     "ny", // Nyanja
     "mg", // Malagasy
     "eo", // Esperanto
-    // Gap 95-128
+    // Gap 95-127
     "cy", // Welsh
     "eu", // Basque
     "ca", // Catalan
@@ -636,20 +638,23 @@ bool mp4_chan_ChannelLayoutCode(string ChannelLayoutLabel, uint32_t &Code)
 //---------------------------------------------------------------------------
 string mp4_mdhd_LanguageLabel(uint16_t LanguageCode)
 {
-    if (LanguageCode>=0x400 && LanguageCode!=0x7FFF && LanguageCode!=0xFFFF)
+    if (LanguageCode>=0x400)
     {
         string Temp;
         Temp.append(1, (char)((LanguageCode>>10&0x1F)+0x60));
         Temp.append(1, (char)((LanguageCode>> 5&0x1F)+0x60));
         Temp.append(1, (char)((LanguageCode>> 0&0x1F)+0x60));
-        return Temp;
+        if (Temp.find_first_not_of("abcdefghijklmnopqrstuvwxyz")==string::npos)
+            return Temp;
     }
-
-    if (LanguageCode>94)
-        LanguageCode-=(128-94); // Gap 95-128
-
-    if (LanguageCode<mp4_mdhd_Languages.size())
+    else if (LanguageCode<mp4_mdhd_Languages_Gap_Begin)
         return mp4_mdhd_Languages[LanguageCode];
+    else if (LanguageCode>=mp4_mdhd_Languages_Gap_End)
+    {
+        size_t Pos=LanguageCode-(mp4_mdhd_Languages_Gap_End-mp4_mdhd_Languages_Gap_Begin);
+        if (Pos<mp4_mdhd_Languages.size())
+            return mp4_mdhd_Languages[Pos];
+    }
 
     return to_string(LanguageCode);
 }
@@ -674,6 +679,8 @@ bool mp4_mdhd_LanguageCode(string LanguageLabel, uint16_t &Code, bool &Ignore, b
     if (It!=mp4_mdhd_Languages.end())
     {
         Code=(uint16_t)(It-mp4_mdhd_Languages.begin());
+        if (Code>=mp4_mdhd_Languages_Gap_Begin)
+            Code+=mp4_mdhd_Languages_Gap_End-mp4_mdhd_Languages_Gap_Begin;
         return true;
     }
 

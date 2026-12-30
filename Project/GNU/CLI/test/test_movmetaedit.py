@@ -923,6 +923,17 @@ class Audio(TestCase):
                 self.assertEqual([(row["Languages"], row["Languages M"]),
                                   tuple(row["Tracks"][0][:2])], display)
         self.check_unchanged(before, "--languages", "2=fr", code=ERROR)
+        # Codes from 128 were written as if they were just after 94, and displayed off by one
+        for language, code in (("cy", 128), ("eu", 129), ("tt", 135), ("jv", 138)):
+            with self.subTest(language):
+                for value in language, str(code):
+                    row, = self.check(before, ["--language", value], self.content((code, ()), (11, ())))
+                    self.assertEqual(row["Languages"], "0) " + language)
+        for code in 95, 127, 139, 1023, 0x7FFF, 0xFFFF, 0x0400, 0x6C00:  # Not a known language
+            with self.subTest(code):
+                row, = self.check(before, ["--language", str(code)],
+                                  self.content((code, ()), (11, ())))
+                self.assertEqual(row["Languages"], "0) %d" % code)
         self.check(mdat_first(video(), audio(media=mdhd(version=1))), ["--language", "fr"],
                    mdat_first(video(), audio(media=mdhd(1, version=1))))
 
