@@ -76,6 +76,8 @@ def clap(*values):
 
 
 def mdcv(primaries, luminance):
+    """primaries: red, green, blue, white point, order is green, blue, red, white point in the file"""
+    primaries = primaries[2:6] + primaries[:2] + primaries[6:]
     return atom(b"mdcv", struct.pack(">8H2I", *[round(v * 50000) for v in primaries],
                                      *[round(v * 10000) for v in luminance]))
 
@@ -782,13 +784,13 @@ class HdrMetadata(TestCase):
                    "test.xml")
 
     def content(self, peak):
-        # Order of mdcv is green, blue, red
-        return mdat_first(video(mdcv(PRIMARIES[2:6] + PRIMARIES[:2] + PRIMARIES[6:],
-                                     (peak, 0.005)), clli(1000, 400)))
+        return mdat_first(video(mdcv(PRIMARIES, (peak, 0.005)), clli(1000, 400)))
 
     def test_last_display(self):
         self.write_xml(self.display(7, 1000), self.display(20, 4000))
         row, = self.check(mdat_first(video()), ["--from", "test.xml"], self.content(4000))
+        self.assertEqual(row["Display Primaries"],
+                         "0.680,0.320,0.265,0.690,0.150,0.060,0.313,0.329")
         self.assertEqual([row[c + " M"] for c in ("Display Primaries", "Luminance",
                                                   "Max content light lev.")], ["Y"] * 3)
 
