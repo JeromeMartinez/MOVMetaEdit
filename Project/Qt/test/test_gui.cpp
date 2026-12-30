@@ -578,6 +578,29 @@ private slots:
     }
 
     //---------------------------------------------------------------------------
+    // Names differ by the case or by the end only
+    void Similar_Names()
+    {
+        Core C;
+        TableWidget Table_1(0);
+        Table_1.Setup(&C);
+        TechTableWidget Table_2(0);
+        Table_2.Setup(&C);
+        const QStringList Files[] = { QStringList() << "a.mov.mov" << "b.mov", QStringList() << "a.mov" << "B.mov", QStringList() };
+        for (int Pos = 0; Pos < 3; Pos++)
+        {
+            foreach (const QString& Name, Files[Pos])
+                C.Open_Files(Write(Name));
+            foreach (const QString& Name, C.Get_Files()->keys())
+                Set(*C.Get_MetaData(Name), Pos + (int)Name.size() % 2);
+            Table_1.Update_Table();
+            Table_2.Update_Table();
+            QCOMPARE(Difference(Table_1, C, false), QString());
+            QCOMPARE(Difference(Table_2, C, true), QString());
+        }
+    }
+
+    //---------------------------------------------------------------------------
     void Window()
     {
         const QString File_1 = Write("ABCD1234567.mov"), File_2 = Write("b.mov"), File_3 = Write("c.mov");

@@ -1515,20 +1515,15 @@ void TechTableWidget::Update_Table()
         }
     }
 
+    //Rows of the files already displayed
+    QMap<QString, int> Rows;
+    for(int Row = 0; Row < rowCount(); Row++)
+        Rows.insert(item(Row, FILE_COLUMN)->text(), Row);
+
     //Display new files
     for(FileList::iterator It = Files->begin(); It != Files->end(); It++)
     {
-        int Row = rowCount();
-        QModelIndexList Matches = model()->match(model()->index(0,0), Qt::DisplayRole, It.key(), -1);
-
-        for(QModelIndexList::iterator It2 = Matches.begin(); It2 != Matches.end(); It2++)
-        {
-            if(It2->column() == FILE_COLUMN)
-            {
-                Row = It2->row();
-                break;
-            }
-        }
+        int Row = Rows.value(It.key(), rowCount());
 
         if(Row == rowCount())
             insertRow(rowCount());
