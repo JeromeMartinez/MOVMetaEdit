@@ -243,18 +243,21 @@ void Structure::moov_trak_tkhd(atom* Up)
     if (Up->DataSize < 1)
     {
         cout << " Can not parse moov_tkhd (no version)" << endl;
+        IsOk = false;
         return;
     }
     uint8_t Version = BigEndian2int8u(Up->DataContent);
     if (Version>1)
     {
         cout << " Can not parse moov_tkhd (version not supported)" << endl;
+        IsOk = false;
         return;
     }
     if ((Version == 0 && Up->DataSize < 0x54)
         || (Version == 1 && Up->DataSize < 0x60))
     {
         cout << " Can not parse moov_tkhd (too small)" << endl;
+        IsOk = false;
         return;
     }
     size_t ExtraBytes = Version == 0 ? 0 : 12; // creation_time, modification_time and duration are 64-bit
@@ -340,6 +343,9 @@ void Structure::moov_trak_mdia_minf_stbl(atom* Up)
 
 void Structure::moov_trak_mdia_minf_stbl_stsd(atom* Up)
 {
+    if (!Track->IsVideo)
+        return; //No need
+
     if (!Up->DataLoad())
     {
         IsOk = false;
@@ -349,23 +355,23 @@ void Structure::moov_trak_mdia_minf_stbl_stsd(atom* Up)
     if (Up->DataSize < 1)
     {
         cout << " Can not parse moov_trak_mdia_minf_stbl_stsd (no version)" << endl;
+        IsOk = false;
         return;
     }
     uint8_t Version = BigEndian2int8u(Up->DataContent);
     if (Version>0)
     {
         cout << " Can not parse moov_trak_mdia_minf_stbl_stsd (version not supported)" << endl;
+        IsOk = false;
         return;
     }
-    if (Up->DataSize < 4)
+    if (Up->DataSize < 8)
     {
         cout << " Can not parse moov_trak_mdia_minf_stbl_stsd (too small)" << endl;
+        IsOk = false;
         return;
     }
     Up->DataSize = 8;
-
-    if (!Track->IsVideo)
-        return; //No need
 
     for (;;)
     {
@@ -393,17 +399,20 @@ void Structure::moov_trak_mdia_minf_stbl_stsd_xxxxVideo(atom* Up)
     if (Up->DataSize < 1)
     {
         cout << " Can not parse moov_trak_mdia_minf_stbl_stsd_xxxxVideo (no version)" << endl;
+        IsOk = false;
         return;
     }
     uint8_t Version = BigEndian2int8u(Up->DataContent);
     if (Version>0)
     {
         cout << " Can not parse moov_trak_mdia_minf_stbl_stsd_xxxxVideo (version not supported)" << endl;
+        IsOk = false;
         return;
     }
-    if (Up->DataSize < 4)
+    if (Up->DataSize < 0x4E)
     {
         cout << " Can not parse moov_trak_mdia_minf_stbl_stsd_xxxxVideo (too small)" << endl;
+        IsOk = false;
         return;
     }
     Up->DataSize = 0x4E;
@@ -472,17 +481,20 @@ void Structure::moov_trak_mdia_minf_vmhd(atom* Up)
     if (Up->DataSize < 1)
     {
         cout << " Can not parse moov_trak_mdia_vmhd (no version)" << endl;
+        IsOk = false;
         return;
     }
     uint8_t Version = BigEndian2int8u(Up->DataContent);
     if (Version>0)
     {
         cout << " Can not parse moov_trak_mdia_vmhd (version not supported)" << endl;
+        IsOk = false;
         return;
     }
     if (Up->DataSize < 4)
     {
         cout << " Can not parse moov_trak_mdia_vmhd (too small)" << endl;
+        IsOk = false;
         return;
     }
 
