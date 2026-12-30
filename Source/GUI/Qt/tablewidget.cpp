@@ -245,10 +245,10 @@ void TableWidget::Setup(Core *C)
     setColumnWidth(1, width() * 20 / 100);
     setColumnWidth(2, width() * 20 / 100);
 
-    ItemDelegate* ItemEditor = new ItemDelegate(NULL, C);
+    ItemDelegate* ItemEditor = new ItemDelegate(this, C);
     connect(ItemEditor, SIGNAL(Value_Changed(int)), this, SLOT(On_Value_Changed(int)));
 
-    setItemDelegateForColumn(1, qobject_cast<QAbstractItemDelegate*>(new ComboBoxDelegate(NULL, C)));
+    setItemDelegateForColumn(1, qobject_cast<QAbstractItemDelegate*>(new ComboBoxDelegate(this, C)));
     setItemDelegateForColumn(2, qobject_cast<QAbstractItemDelegate*>(ItemEditor));
 }
 

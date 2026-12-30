@@ -244,6 +244,19 @@ private slots:
         }
     }
 
+    // Delegates were never deleted
+    void Table_Delegates_Deleted()
+    {
+        Core C;
+        TableWidget* Table = new TableWidget(0);
+        Table->Setup(&C);
+        QPointer<QAbstractItemDelegate> Registry = Table->itemDelegateForColumn(REGISTRY_COLUMN);
+        QPointer<QAbstractItemDelegate> Value = Table->itemDelegateForColumn(VALUE_COLUMN);
+        QVERIFY(Registry && Value);
+        delete Table;
+        QVERIFY(!Registry && !Value);
+    }
+
     // Row just after the last one was accepted
     void Table_Set_Modified_Out_Of_Range()
     {
