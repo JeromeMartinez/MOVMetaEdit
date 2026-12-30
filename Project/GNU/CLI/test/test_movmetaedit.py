@@ -189,10 +189,11 @@ def tmcd(flags=0, timescale=FRAME_RATE * 1000, duration=1000, frames=FRAME_RATE,
                 bytes([frames]), end)
 
 
-def timecode(id=3, offset=0, description=None, font=bytes(20) + b"\7Courier", **kwargs):
-    header = atom(b"gmhd", full_atom(b"gmin", struct.pack(">6H", 64, 32768, 32768, 32768, 0, 0)),
-                  atom(b"tmcd", full_atom(b"tcmi", font)))
-    return trak(b"tmcd", header, stbl(stsd(description or tmcd()), 1, 10000, 4, offset), id=id,
+def timecode(id=3, offset=0, description=None, font=bytes(20) + b"\7Courier", media_header=None,
+             **kwargs):
+    gmhd = atom(b"gmhd", full_atom(b"gmin", struct.pack(">6H", 64, 32768, 32768, 32768, 0, 0)),
+                atom(b"tmcd", full_atom(b"tcmi", font)))
+    return trak(b"tmcd", media_header or gmhd, stbl(stsd(description or tmcd()), 1, 10000, 4, offset), id=id,
                 **dict(dict(header=tkhd(id, 0, 0)), **kwargs))
 
 
@@ -1043,8 +1044,9 @@ class Audio(TestCase):
 
 
 class Timecode(TestCase):
-    def track(self, id=3, **kwargs):
-        return timecode(id, len(FTYP) + 8 + len(MEDIA) - 4, description=tmcd(**kwargs))
+    def track(self, id=3, media_header=None, **kwargs):
+        return timecode(id, len(FTYP) + 8 + len(MEDIA) - 4, description=tmcd(**kwargs),
+                        media_header=media_header)
 
     def content(self, number, *tracks):
         """The frame number is at the end of the media"""
@@ -1237,6 +1239,15 @@ class Timecode(TestCase):
         for args in ("--timecode", "01:02:03:04"), ():
             self.assertEqual(self.run_cli(*args), OK, self.output)
             self.assertEqual(self.rows()[0]["TimeCode"], "01:02:03:04")
+
+    def test_media_header(self):
+        # The track was not found in MP4 files, so a second one was created, and it was not deleted
+        for header in full_atom(b"nmhd"), atom(b"gmhd"), full_atom(b"vmhd", bytes(8), flags=1):
+            tracks = video(tail=[tref(3)]), self.track(media_header=header)
+            self.check_timecode("01:02:03:04", (0, *tracks), (3723 * FRAME_RATE + 4, *tracks))
+            row, = self.check(self.content(0, *tracks), ["--timecode-delete"],
+                              self.content(0, video()))
+            self.assertEqual((row["TimeCode"], row["TimeCode M"]), ("", "Y"))
 
     def test_display_of_new_value(self):
         # Was the previous value, "Present", or what is after mdat in the file

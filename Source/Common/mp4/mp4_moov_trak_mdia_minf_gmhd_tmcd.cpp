@@ -17,8 +17,6 @@ void mp4_moov_trak_mdia_minf_gmhd_tmcd::Read_Internal ()
 {
     Chunk.trak_Index=Global->moov_trak.size()-1;
 
-    Global->moov_trak.back()->IsTimeCode=true;
-
     SUBS_BEGIN();
         SUB_ELEMENT(moov_trak_mdia_minf_gmhd_tmcd_tcmi);
     SUBS_END();

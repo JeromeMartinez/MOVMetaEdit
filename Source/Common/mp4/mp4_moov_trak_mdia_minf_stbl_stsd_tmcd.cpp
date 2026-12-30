@@ -20,6 +20,7 @@ void mp4_moov_trak_mdia_minf_stbl_stsd_tmcd::Read_Internal ()
     if (Global->moov_trak_mdia_minf_stbl_stsd_tmcd.find(Chunk.trak_Index)!=Global->moov_trak_mdia_minf_stbl_stsd_tmcd.end())
         throw exception_read_block("2 moov trak mdia minf stbl stsd tmcd blocks");
 
+    Global->moov_trak.back()->IsTimeCode=true;
     Global->moov_trak_mdia_minf_stbl_stsd_tmcd[Chunk.trak_Index]=new global::block_moov_trak_mdia_minf_stbl_stsd_tmcd();
 
     if (Chunk.Content.Size<26)
