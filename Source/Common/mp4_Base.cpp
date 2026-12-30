@@ -310,21 +310,26 @@ void mp4_Base::Modify_Internal_Subs (int32u Chunk_Name_1, int32u Chunk_Name_2, i
         Chunk.Content.Size_IsModified=true;
     }
 
-    //Modifying
-    Subs[Sub_Pos]->Modify(Chunk_Name_2, Chunk_Name_3, Chunk_Name_4, Chunk_Name_5, Chunk_Name_6, Chunk_Name_7, Chunk_Name_8, Chunk_Name_9, 0x00000000);
-    if (Subs[Sub_Pos]->Chunk.Content.IsModified)
-        Chunk.Content.IsModified=true;
-    if (Subs[Sub_Pos]->Chunk.Content.Size_IsModified)
-        Chunk.Content.Size_IsModified=true;
-    if (Subs[Sub_Pos]->Chunk.Content.IsRemovable)
+    //Modifying, all subs if there is no specific name (several sample descriptions)
+    do
     {
-        Chunk.Content.IsModified=true;
-        Chunk.Content.Size_IsModified=true;
-        Subs.erase(Subs.begin()+Sub_Pos);
-        Sub_Pos--;
-        if (Subs.empty() && !Chunk.Content.Before_Subs_Content_Size && !Chunk.Content.After_Subs_Content_Size)
-            Chunk.Content.IsRemovable=true;
+        Subs[Sub_Pos]->Modify(Chunk_Name_2, Chunk_Name_3, Chunk_Name_4, Chunk_Name_5, Chunk_Name_6, Chunk_Name_7, Chunk_Name_8, Chunk_Name_9, 0x00000000);
+        if (Subs[Sub_Pos]->Chunk.Content.IsModified)
+            Chunk.Content.IsModified=true;
+        if (Subs[Sub_Pos]->Chunk.Content.Size_IsModified)
+            Chunk.Content.Size_IsModified=true;
+        if (Subs[Sub_Pos]->Chunk.Content.IsRemovable)
+        {
+            Chunk.Content.IsModified=true;
+            Chunk.Content.Size_IsModified=true;
+            Subs.erase(Subs.begin()+Sub_Pos);
+            Sub_Pos--;
+            if (Subs.empty() && !Chunk.Content.Before_Subs_Content_Size && !Chunk.Content.After_Subs_Content_Size)
+                Chunk.Content.IsRemovable=true;
+        }
+        Sub_Pos++;
     }
+    while (Chunk_Name_1==0xFFFFFFFF && Sub_Pos<Subs.size());
 }
 
 //***************************************************************************

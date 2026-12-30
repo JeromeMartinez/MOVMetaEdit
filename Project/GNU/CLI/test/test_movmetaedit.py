@@ -1096,6 +1096,23 @@ class Audio(TestCase):
                                                          version=version)))
 
 
+    def test_several_sound_descriptions(self):
+        # Only the first description was modified
+        def content(*descriptions, language=0):
+            return mdat_first(video(), trak(
+                b"soun", full_atom(b"smhd", bytes(4)),
+                stbl(stsd(*[sound_entry(*atoms) for atoms in descriptions])), id=2,
+                header=tkhd(2, 0, 0), language=language))
+        for before in ([chan(STEREO)], [chan(MONO)]), ([], [chan(STEREO)]), ([chan(STEREO)], []):
+            with self.subTest(before):
+                row, = self.check(content(*before), ["--language", "fr"],
+                                  content(*before, language=1))
+                self.assertEqual(row["Channels"], "0) Stereo")
+                self.check(content(*before), ["--channels", "L"],
+                           content([chan(0, 1)], [chan(0, 1)]))
+                self.check(content(*before), ["--channels-delete"], content([], []))
+
+
 class Timecode(TestCase):
     def track(self, id=3, media_header=None, **kwargs):
         return timecode(id, len(FTYP) + 8 + len(MEDIA) - 4, tmcd(**kwargs),

@@ -19,9 +19,13 @@ void mp4_moov_trak_mdia_minf_stbl_stsd_xxxx_chan::Read_Internal()
 {
     Chunk.trak_Index=Global->moov_trak.size()-1;
 
-    Global->moov_trak_mdia_minf_stbl_stsd_xxxx_chan[Chunk.trak_Index]=new global::block_moov_trak_mdia_minf_stbl_stsd_xxxx_chan();
-
     Read_Internal_ReadAllInBuffer();
+
+    //The first one is displayed if there are several sound descriptions
+    if (Global->moov_trak_mdia_minf_stbl_stsd_xxxx_chan.count(Chunk.trak_Index))
+        return;
+
+    Global->moov_trak_mdia_minf_stbl_stsd_xxxx_chan[Chunk.trak_Index]=new global::block_moov_trak_mdia_minf_stbl_stsd_xxxx_chan();
 
     Get_B1(Global->moov_trak_mdia_minf_stbl_stsd_xxxx_chan[Chunk.trak_Index]->Version);
     Get_B3(Global->moov_trak_mdia_minf_stbl_stsd_xxxx_chan[Chunk.trak_Index]->Flags);
