@@ -192,7 +192,7 @@ void ItemDelegate::setModelData(QWidget* Editor,
     QString OldValue = Model->data(Index, Qt::EditRole).toString();
     QString Value = LineEditor->text();
 
-    if(Value != OldValue)
+    if(Value != OldValue && LineEditor->hasAcceptableInput())
     {
         QString FileName = Index.sibling(Index.row(), FILE_COLUMN).data(Qt::EditRole).toString();
         QString Registry = Index.sibling(Index.row(), REGISTRY_COLUMN).data(Qt::EditRole).toString();

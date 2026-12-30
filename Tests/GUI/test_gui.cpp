@@ -297,6 +297,26 @@ private slots:
     }
 
     // After a cancel, files already closed were still in the table
+    // With old versions of Qt, the content of the editor is committed when the focus is lost, even if it is not valid
+    void Value_Editor_Invalid()
+    {
+        Core C;
+        TableWidget Table(0);
+        Table.Setup(&C);
+        C.Dummy_Handler(FILE_2);
+        Table.Update_Table();
+
+        QVERIFY(Edit(Table, FILE_2, VALUE_COLUMN, "ABC"));
+        QCOMPARE(C.Get_MetaData(FILE_2)->value("ad-id.org"), QString());
+        QVERIFY(!C.Get_Files()->value(FILE_2).Modified);
+        QCOMPARE(Difference(Table, C), QString());
+
+        QVERIFY(Edit(Table, FILE_2, VALUE_COLUMN, "ABCD1234567"));
+        QCOMPARE(C.Get_MetaData(FILE_2)->value("ad-id.org"), QString("ABCD1234567"));
+        QVERIFY(C.Get_Files()->value(FILE_2).Modified);
+        QCOMPARE(Difference(Table, C), QString());
+    }
+
     void Close_Cancel()
     {
         QTemporaryDir Dir;
