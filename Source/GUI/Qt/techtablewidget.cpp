@@ -332,6 +332,11 @@ QValidator::State CleanApertureValidator::validate(QString& Input, int& Pos) con
             Den=true;
             State=QValidator::Intermediate;
         }
+        else if (Input[Pos]=='-')
+        {
+            if (Field<2 || Input[Pos-1]!=',') // Only offsets may be negative
+                return QValidator::Invalid;
+        }
         else
             return QValidator::Invalid;
     }
