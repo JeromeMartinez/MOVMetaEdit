@@ -719,8 +719,7 @@ public:
             int32u TimeScale;
             int32u FrameDuration;
             int8u  NumberOfFrames;
-            int32u Reserved_4;
-            bool   Reserved_4_Size_Is_Triple;
+            string End; // 1 or 3 reserved bytes depending on the writer, then optional atoms (e.g. source name)
 
             block_moov_trak_mdia_minf_stbl_stsd_tmcd()
             {
@@ -732,8 +731,7 @@ public:
                 TimeScale=0;
                 FrameDuration=0;
                 NumberOfFrames=0;
-                Reserved_4=0;
-                Reserved_4_Size_Is_Triple=false;
+                End.resize(1);
             }
         };
         struct block_strings

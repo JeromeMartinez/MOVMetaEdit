@@ -1044,6 +1044,15 @@ class Timecode(TestCase):
     def test_modify(self):
         self.check_timecode("01:02:03:04", (0,), (3723 * FRAME_RATE + 4,))
 
+    def test_drop_frame_flag(self):
+        # End of the description, e.g. name of the source, was removed
+        name = atom(b"name", struct.pack(">HH", 5, 0), b"REEL1")
+        for end in bytes(1), bytes(3), bytes(1) + name, bytes(3) + name + bytes(4), b"\1\2\3":
+            def content(number, flags):
+                return number, video(tail=[tref(3)]), self.track(flags=flags, frames=30, end=end)
+            self.check_timecode("01:00:00;00", content(0, 2), content(107892, 3))
+            self.check_timecode("01:00:00:00", content(0, 3), content(108000, 2))
+
     def test_frame_rate(self):
         # Frame rate of the video was used, e.g. 50 with a timecode at 25 fps
         for frames, rate in (50, 50), (12, 12), (0, FRAME_RATE):

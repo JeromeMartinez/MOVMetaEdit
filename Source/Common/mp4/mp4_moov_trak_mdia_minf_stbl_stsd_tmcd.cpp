@@ -35,18 +35,7 @@ void mp4_moov_trak_mdia_minf_stbl_stsd_tmcd::Read_Internal ()
     Get_B4(Global->moov_trak_mdia_minf_stbl_stsd_tmcd[Chunk.trak_Index]->TimeScale);
     Get_B4(Global->moov_trak_mdia_minf_stbl_stsd_tmcd[Chunk.trak_Index]->FrameDuration);
     Get_B1(Global->moov_trak_mdia_minf_stbl_stsd_tmcd[Chunk.trak_Index]->NumberOfFrames);
-    if (Chunk.Content.Size>=28)
-    {
-        Get_B3(Global->moov_trak_mdia_minf_stbl_stsd_tmcd[Chunk.trak_Index]->Reserved_4);
-        Global->moov_trak_mdia_minf_stbl_stsd_tmcd[Chunk.trak_Index]->Reserved_4_Size_Is_Triple=true;
-    }
-    else
-    {
-        int8u Temp;
-        Get_B1(Temp);
-        Global->moov_trak_mdia_minf_stbl_stsd_tmcd[Chunk.trak_Index]->Reserved_4=Temp;
-        Global->moov_trak_mdia_minf_stbl_stsd_tmcd[Chunk.trak_Index]->Reserved_4_Size_Is_Triple=false;
-    }
+    Global->moov_trak_mdia_minf_stbl_stsd_tmcd[Chunk.trak_Index]->End.assign((const char*)Chunk.Content.Buffer+25, (size_t)Chunk.Content.Size-25);
 }
 
 //***************************************************************************
@@ -68,10 +57,7 @@ void mp4_moov_trak_mdia_minf_stbl_stsd_tmcd::Modify_Internal()
     if (Chunk.Content.Buffer)
         delete[] Chunk.Content.Buffer;
     Chunk.Content.Buffer_Offset=0;
-    if (Global->moov_trak_mdia_minf_stbl_stsd_tmcd[Chunk.trak_Index]->Reserved_4_Size_Is_Triple)
-        Chunk.Content.Size=28;
-    else
-        Chunk.Content.Size=26;
+    Chunk.Content.Size=25+Global->moov_trak_mdia_minf_stbl_stsd_tmcd[Chunk.trak_Index]->End.size();
     Chunk.Content.Buffer=new int8u[Chunk.Content.Size];
 
     Put_B4(Global->moov_trak_mdia_minf_stbl_stsd_tmcd[Chunk.trak_Index]->Reserved_1);
@@ -83,10 +69,8 @@ void mp4_moov_trak_mdia_minf_stbl_stsd_tmcd::Modify_Internal()
     Put_B4(Global->moov_trak_mdia_minf_stbl_stsd_tmcd[Chunk.trak_Index]->FrameDuration);
     Put_B1(Global->moov_trak_mdia_minf_stbl_stsd_tmcd[Chunk.trak_Index]->NumberOfFrames);
 
-    if (Global->moov_trak_mdia_minf_stbl_stsd_tmcd[Chunk.trak_Index]->Reserved_4_Size_Is_Triple)
-        Put_B3(Global->moov_trak_mdia_minf_stbl_stsd_tmcd[Chunk.trak_Index]->Reserved_4);
-    else
-        Put_B1(Global->moov_trak_mdia_minf_stbl_stsd_tmcd[Chunk.trak_Index]->Reserved_4);
+    for (size_t Pos=0; Pos<Global->moov_trak_mdia_minf_stbl_stsd_tmcd[Chunk.trak_Index]->End.size(); Pos++)
+        Put_B1(Global->moov_trak_mdia_minf_stbl_stsd_tmcd[Chunk.trak_Index]->End[Pos]);
 
     Chunk.Content.IsModified=true;
     Chunk.Content.Size_IsModified=true;
