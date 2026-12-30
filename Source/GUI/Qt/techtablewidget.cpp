@@ -296,6 +296,24 @@ QValidator::State RatioValidator::validate(QString& Input, int& Pos) const
 }
 
 //---------------------------------------------------------------------------
+NumberValidator::NumberValidator(QObject* Parent) : QDoubleValidator(Parent)
+{
+    QLocale Locale(QLocale::C);
+    Locale.setNumberOptions(QLocale::OmitGroupSeparator | QLocale::RejectGroupSeparator); // ',' is the separator between the numbers
+    setLocale(Locale);
+    setBottom(0.0);
+}
+
+//---------------------------------------------------------------------------
+QValidator::State NumberValidator::validate(QString& Input, int& Pos) const
+{
+    if (Input.isEmpty())
+        return QValidator::Acceptable;
+
+    return QDoubleValidator::validate(Input, Pos);
+}
+
+//---------------------------------------------------------------------------
 CleanApertureValidator::CleanApertureValidator(QObject* Parent) : QValidator(Parent)
 {
 }
@@ -510,11 +528,7 @@ QWidget* DoubleDelegate::createEditor(QWidget* Parent,
     Q_UNUSED(Index)
 
     QLineEdit *Editor = new QLineEdit(Parent);
-
-    QDoubleValidator* Validator=new QDoubleValidator(Editor);
-    Validator->setLocale(QLocale(QLocale::C));
-    Validator->setBottom(0.0);
-    Editor->setValidator(Validator);
+    Editor->setValidator(new NumberValidator(Editor));
 
     return Editor;
 }
@@ -1066,10 +1080,8 @@ QWidget* PrimariesDelegate::createEditor(QWidget* Parent,
         for(int Col = 0; Col < Editor->columnCount(); Col++)
         {
             QLineEdit* LineEditor = new QLineEdit(Editor);
-            QDoubleValidator* DoubleValidator = new QDoubleValidator(LineEditor);
 
-            DoubleValidator->setLocale(QLocale(QLocale::C));
-            LineEditor->setValidator(DoubleValidator);
+            LineEditor->setValidator(new NumberValidator(LineEditor));
             Editor->setCellWidget(Row, Col, LineEditor);
         }
     }
@@ -1204,10 +1216,8 @@ QWidget* LuminanceDelegate::createEditor(QWidget* Parent,
     for(int Col = 0; Col < Editor->columnCount(); Col++)
     {
         QLineEdit* LineEditor = new QLineEdit(Editor);
-        QDoubleValidator* DoubleValidator = new QDoubleValidator(LineEditor);
 
-        DoubleValidator->setLocale(QLocale(QLocale::C));
-        LineEditor->setValidator(DoubleValidator);
+        LineEditor->setValidator(new NumberValidator(LineEditor));
         Editor->setCellWidget(0, Col, LineEditor);
     }
 

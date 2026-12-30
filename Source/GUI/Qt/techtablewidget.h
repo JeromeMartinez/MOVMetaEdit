@@ -39,6 +39,15 @@ public:
 };
 
 //---------------------------------------------------------------------------
+class NumberValidator : public QDoubleValidator
+{
+    Q_OBJECT
+public:
+    NumberValidator(QObject* Parent = 0);
+    QValidator::State validate(QString& Input, int& Pos) const;
+};
+
+//---------------------------------------------------------------------------
 class CleanApertureValidator : public QValidator
 {
     Q_OBJECT

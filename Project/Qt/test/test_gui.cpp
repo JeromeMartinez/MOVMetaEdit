@@ -225,8 +225,8 @@ private:
     }
 
     //---------------------------------------------------------------------------
-    // Same as the user: open the editor of the cell, change its content, leave the cell
-    static bool Edit(QTableWidget& Table, const QString& Name, int Column, const QString& Value)
+    // Same as the user: open the editor of the cell, change its content, leave the cell or press the Enter key
+    static bool Edit(QTableWidget& Table, const QString& Name, int Column, const QString& Value, bool Enter_Key = false)
     {
         QTableWidgetItem* Item = Table.item(Row(Table, Name), Column);
         if (!Item)
@@ -261,9 +261,15 @@ private:
         else
             return false;
 
-        Table.setCurrentIndex(QModelIndex());
+        if (Enter_Key)
+        {
+            QTest::keyClick(Line, Qt::Key_Return);
+            QCoreApplication::processEvents();
+        }
+        else
+            Table.setCurrentIndex(QModelIndex());
         QCoreApplication::sendPostedEvents(0, QEvent::DeferredDelete); // Editor
-        return true;
+        return !Table.viewport()->findChild<QLineEdit*>(); // Must be closed
     }
 
     //---------------------------------------------------------------------------
@@ -347,6 +353,18 @@ private slots:
 
         int Pos = 0;
         QCOMPARE((int)AdIdValidator().validate(Input, Pos), State);
+    }
+
+    //---------------------------------------------------------------------------
+    void Number_Validator()
+    {
+        QStringList Valid(QStringList() << "" << "1000" << "0.005"), Not_Valid(QStringList() << "1,000" << "0,680" << "-1");
+        int Pos = 0;
+        for (int Pos2 = 0; Pos2 < 3; Pos2++)
+        {
+            QCOMPARE((int)NumberValidator().validate(Valid[Pos2], Pos), (int)QValidator::Acceptable);
+            QCOMPARE((int)NumberValidator().validate(Not_Valid[Pos2], Pos), (int)QValidator::Invalid);
+        }
     }
 
     //---------------------------------------------------------------------------
@@ -439,6 +457,41 @@ private slots:
             QVERIFY(!Table.item(0, Column)->font().bold());
             QCOMPARE(Field(File, Name.toUtf8().constData()), Values[Pos]);
         }
+    }
+
+    //---------------------------------------------------------------------------
+    void Enter_Key_data()
+    {
+        QTest::addColumn<int>("Column");
+        QTest::addColumn<QString>("Value");
+
+        QTest::newRow("clef") << (int)TechTableWidget::CLEF_COLUMN << "788x576";
+        QTest::newRow("pasp") << (int)TechTableWidget::PASP_COLUMN << "59:54";
+        QTest::newRow("gama") << (int)TechTableWidget::GAMA_COLUMN << "2.2";
+        QTest::newRow("clap") << (int)TechTableWidget::CLAP_COLUMN << "704,576,-1:2,0";
+        QTest::newRow("primaries") << (int)TechTableWidget::DPRI_COLUMN << "0.680,0.320,0.265,0.690,0.150,0.060,0.313,0.329";
+        QTest::newRow("luminance") << (int)TechTableWidget::DLUM_COLUMN << "1000,0.005";
+        QTest::newRow("light level") << (int)TechTableWidget::MCLL_COLUMN << "1000";
+    }
+
+    // Value then deletion
+    void Enter_Key()
+    {
+        QFETCH(int, Column);
+        QFETCH(QString, Value);
+
+        const QString File = Write("test.mov");
+        Core C;
+        TechTableWidget Table(0);
+        Table.Setup(&C);
+        Table.show();
+        C.Open_Files(File);
+        Table.Update_Table();
+        QVERIFY(Edit(Table, File, Column, Value, true));
+        QCOMPARE(Table.item(0, Column)->text(), Value);
+        QVERIFY(Edit(Table, File, Column, "", true));
+        QCOMPARE(Table.item(0, Column)->text(), QString());
+        QVERIFY(!(*C.Get_Files())[File].Modified());
     }
 
     //---------------------------------------------------------------------------
