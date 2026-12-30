@@ -189,11 +189,13 @@ def tmcd(flags=0, timescale=FRAME_RATE * 1000, duration=1000, frames=FRAME_RATE,
                 bytes([frames]), end)
 
 
-def timecode(id=3, offset=0, description=None, font=bytes(20) + b"\7Courier", media_header=None,
+def timecode(id=3, offset=0, *descriptions, font=bytes(20) + b"\7Courier", media_header=None,
              **kwargs):
+    descriptions = descriptions or [tmcd()]
     gmhd = atom(b"gmhd", full_atom(b"gmin", struct.pack(">6H", 64, 32768, 32768, 32768, 0, 0)),
                 atom(b"tmcd", full_atom(b"tcmi", font)))
-    return trak(b"tmcd", media_header or gmhd, stbl(stsd(description or tmcd()), 1, 10000, 4, offset), id=id,
+    return trak(b"tmcd", media_header or gmhd,
+                stbl(stsd(*descriptions), len(descriptions), 10000, 4, offset), id=id,
                 **dict(dict(header=tkhd(id, 0, 0)), **kwargs))
 
 
@@ -1045,7 +1047,7 @@ class Audio(TestCase):
 
 class Timecode(TestCase):
     def track(self, id=3, media_header=None, **kwargs):
-        return timecode(id, len(FTYP) + 8 + len(MEDIA) - 4, description=tmcd(**kwargs),
+        return timecode(id, len(FTYP) + 8 + len(MEDIA) - 4, tmcd(**kwargs),
                         media_header=media_header)
 
     def content(self, number, *tracks):
@@ -1248,6 +1250,16 @@ class Timecode(TestCase):
             row, = self.check(self.content(0, *tracks), ["--timecode-delete"],
                               self.content(0, video()))
             self.assertEqual((row["TimeCode"], row["TimeCode M"]), ("", "Y"))
+
+    def test_several_descriptions(self):
+        # Was refused, even if the timecode is not modified
+        def content(*tail):
+            return mdat_first(video(tail=tail), audio(), *tail and [timecode(
+                3, len(FTYP) + 8, tmcd(), tmcd(frames=30, timescale=30000))])
+        row, = self.check_unchanged(content(tref(3)))
+        self.assertEqual(row["TimeCode"], "Present")
+        self.check_unchanged(content(tref(3)), "--timecode", "01:00:00:00", code=ERROR)
+        self.check(content(tref(3)), ["--timecode-delete"], content())
 
     def test_display_of_new_value(self):
         # Was the previous value, "Present", or what is after mdat in the file

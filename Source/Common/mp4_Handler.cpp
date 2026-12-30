@@ -1758,6 +1758,9 @@ string mp4_Handler::Get(const string &Field)
             if (Chunks->Global->moov_trak_mdia_minf_stbl_stsd_tmcd.find(TimeCodeTrack_Index)==Chunks->Global->moov_trak_mdia_minf_stbl_stsd_tmcd.end())
                 return "Present";
 
+            if (Chunks->Global->moov_trak_mdia_minf_stbl_stsd[TimeCodeTrack_Index]->EntryCount!=1)
+                return "Present";
+
             if (Chunks->Global->moov_trak_mdia_minf_stbl_stco.find(TimeCodeTrack_Index)==Chunks->Global->moov_trak_mdia_minf_stbl_stco.end())
                 return "Present";
 
@@ -2458,6 +2461,13 @@ bool mp4_Handler::Set_Internal(const string &Field, const string &Value, bool Si
                 PerFile_Error << "Cannot set tmcd; stsd box is not present in the timecode track";
                 return false;
             }
+
+            if (Chunks->Global->moov_trak_mdia_minf_stbl_stsd[TimeCodeTrack_Index]->EntryCount!=1)
+            {
+                PerFile_Error << "Cannot set tmcd; stsd box of the timecode track must contain exactly one entry";
+                return false;
+            }
+
             if (Chunks->Global->moov_trak_mdia_minf_stbl_stsz.find(TimeCodeTrack_Index)==Chunks->Global->moov_trak_mdia_minf_stbl_stsz.end())
             {
                 PerFile_Error << "Cannot set tmcd; stsz box is not present in the timecode track";
