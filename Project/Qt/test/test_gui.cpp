@@ -842,29 +842,100 @@ private slots:
     }
 
     //---------------------------------------------------------------------------
+    // Labels in the file are removed also if the editor is opened several times
+    void Channels_Labels_Removed()
+    {
+        const QString File = Write("test.mov");
+        Core C;
+        C.Open_Files(File);
+        QString Data = "{\"0\":{\"descriptions\":\"L+R\",\"layout\":\"UseChannelDescriptions\"}}";
+        const char* const Layouts[] = { "Stereo", "UseChannelDescriptions" };
+        for (int Pos = 0; Pos < 3; Pos++)
+        {
+            if (Pos)
+            {
+                ChannelDialog Dialog(Data);
+                Dialog.show();
+                ChanTableWidget* Table = Dialog.findChild<ChanTableWidget*>();
+                Table->setCurrentCell(0, ChanTableWidget::LAYOUT_COLUMN);
+                Table->editItem(Table->currentItem());
+                QComboBox* List = Table->viewport()->findChild<QComboBox*>();
+                List->setCurrentIndex(List->findText(Layouts[Pos - 1]));
+                Table->setCurrentIndex(QModelIndex());
+                Data = Dialog.Data();
+            }
+            C.Get_MetaData(File)->chan = Data;
+            if (Pos != 1)
+                QVERIFY(C.Save_File(File));
+        }
+        QCOMPARE(Field(File, "chan"), QString("{\"0\":{\"layout\":\"UseChannelDescriptions\"}}"));
+    }
+
+    //---------------------------------------------------------------------------
+    // Editors closed without any modification
+    void Channels_Not_Modified()
+    {
+        const QString Before = QString("{'0':{},'1':{'descriptions':'L+R','layout':'UseChannelDescriptions'},"
+            "'2':{'layout':'UseChannelDescriptions'},'3':{'layout':'Stereo'},'4':{'layout':'DiscreteInOrder-4'}}").replace('\'', '"');
+        ChannelDialog Dialog(Before);
+        Dialog.show();
+        ChanTableWidget* Table = Dialog.findChild<ChanTableWidget*>();
+        QCOMPARE(Table->rowCount(), 5);
+        for (int Pos = 0; Pos < 10; Pos++)
+        {
+            QTableWidgetItem* Item = Table->item(Pos / 2, Pos % 2);
+            const QString Text = Item->text();
+            Table->setCurrentItem(Item);
+            if (!(Item->flags() & Qt::ItemIsEditable))
+                continue;
+            Table->editItem(Item);
+            QCOMPARE(Table->viewport()->findChild<QComboBox*>()->currentText(), Text);
+            Table->setCurrentIndex(QModelIndex());
+            QCoreApplication::sendPostedEvents(0, QEvent::DeferredDelete);
+            QCOMPARE(Dialog.Data(), Before);
+        }
+    }
+
+    //---------------------------------------------------------------------------
     void Channels_data()
     {
+        QTest::addColumn<int>("Track");
         QTest::addColumn<int>("Column");
         QTest::addColumn<QString>("Text");
-        QTest::addColumn<QString>("Layout");
-        QTest::addColumn<QString>("Labels");
+        QTest::addColumn<bool>("Is_Typed");
+        QTest::addColumn<QString>("After"); // In the file, empty if there is no modification
 
         const int Layout = ChanTableWidget::LAYOUT_COLUMN, Labels = ChanTableWidget::DESC_COLUMN;
-        const QString Old_Layout = "UseChannelDescriptions", Old_Labels = "L+R";
-        QTest::newRow("layout, selected") << Layout << "Mono" << "Mono" << "";
-        QTest::newRow("labels, selected") << Labels << "C" << Old_Layout << "L+R+C";
-        QTest::newRow("labels, not modified") << Labels << "" << Old_Layout << Old_Labels;
+        QTest::newRow("first layout") << 0 << Layout << "Stereo" << false << "{'layout':'Stereo'}";
+        QTest::newRow("layout") << 1 << Layout << "Mono" << false << "{'layout':'Mono'}";
+        QTest::newRow("layout, other name") << 1 << Layout << "DVD_19 (MPEG_5.0B)" << false << "{'layout':'MPEG_5.0B'}";
+        QTest::newRow("layout, typed name") << 1 << Layout << "Mono" << true << "{'layout':'Mono'}";
+        QTest::newRow("layout, typed number") << 1 << Layout << "6619138" << true << "{'layout':'Stereo'}";
+        QTest::newRow("layout, typed unlisted number") << 1 << Layout << "9633796" << true << "{'layout':'DiscreteInOrder-4'}";
+        QTest::newRow("layout, not valid") << 1 << Layout << "Other" << true << "";
+        QTest::newRow("layout, emptied") << 1 << Layout << "" << true << "";
+        QTest::newRow("labels") << 1 << Labels << "C" << false << "{'descriptions':'L+R+C','layout':'UseChannelDescriptions'}";
+        QTest::newRow("labels, typed name") << 1 << Labels << "C" << true << "{'descriptions':'C','layout':'UseChannelDescriptions'}";
+        QTest::newRow("labels, typed names") << 1 << Labels << "Ls+Rs+LFE" << true << "{'descriptions':'Ls+Rs+LFE','layout':'UseChannelDescriptions'}";
+        QTest::newRow("labels, typed numbers") << 1 << Labels << "1+3" << true << "{'descriptions':'L+C','layout':'UseChannelDescriptions'}";
+        QTest::newRow("labels, not valid") << 1 << Labels << "L+Other" << true << "";
+        QTest::newRow("labels, emptied") << 1 << Labels << "" << true << "{'layout':'UseChannelDescriptions'}";
+        QTest::newRow("labels, deleted") << 1 << Labels << "(Delete)" << false << "{}";
+        QTest::newRow("first label") << 2 << Labels << "C" << false << "{'descriptions':'C','layout':'UseChannelDescriptions'}";
+        QTest::newRow("no labels") << 3 << Layout << "UseChannelDescriptions" << false << "{'layout':'UseChannelDescriptions'}";
     }
 
     void Channels()
     {
+        QFETCH(int, Track);
         QFETCH(int, Column);
         QFETCH(QString, Text);
-        QFETCH(QString, Layout);
-        QFETCH(QString, Labels);
+        QFETCH(bool, Is_Typed);
+        QFETCH(QString, After);
 
-        const QString Before = "{\"0\":{},\"1\":{\"descriptions\":\"L+R\",\"layout\":\"UseChannelDescriptions\"}}";
-        const QString File = Write("test.mov", Movie(2));
+        const QString Before = QString("{'0':{},'1':{'descriptions':'L+R','layout':'UseChannelDescriptions'},"
+            "'2':{'layout':'UseChannelDescriptions'},'3':{'layout':'Stereo'}}").replace('\'', '"');
+        const QString File = Write("test.mov", Movie(4));
         mp4_Handler H;
         QVERIFY(H.Open(File.toLocal8Bit().constData()));
         QVERIFY(H.Set("chan", Before.toStdString()));
@@ -874,34 +945,43 @@ private slots:
         ChannelDialog Dialog(Before);
         Dialog.show();
         ChanTableWidget* Table = Dialog.findChild<ChanTableWidget*>();
-        QCOMPARE(Table->rowCount(), 2);
-        QTableWidgetItem* Item = Table->item(1, Column);
-        Table->setCurrentItem(Item);
-        Table->editItem(Item);
+        QCOMPARE(Table->rowCount(), 4);
+
+        Table->setCurrentCell(Track, Column);
+        Table->editItem(Table->item(Track, Column));
         QComboBox* List = Table->viewport()->findChild<QComboBox*>();
         QVERIFY(List);
-        if (!Text.isEmpty())
+        const int Pos = List->findText(Is_Typed ? "Mono" : Text);
+        QMetaObject::invokeMethod(List, "highlighted", Q_ARG(int, Pos));
+        if (Is_Typed)
         {
-            const int Pos = List->findText(Text);
-            QMetaObject::invokeMethod(List, "highlighted", Q_ARG(int, Pos));
+            List->lineEdit()->selectAll();
+            QTest::keyClick(List->lineEdit(), Qt::Key_Delete);
+            QTest::keyClicks(List->lineEdit(), Text);
+            QCOMPARE(List->lineEdit()->text(), Text);
+            QTest::keyClick(List->lineEdit(), Qt::Key_Return);
+            QCoreApplication::processEvents();
+        }
+        else
+        {
+            QVERIFY(Pos >= 0);
             List->setCurrentIndex(Pos);
             QMetaObject::invokeMethod(List, "activated", Q_ARG(int, Pos));
         }
         Table->setCurrentIndex(QModelIndex());
-
-        json Expected = json::parse(Before.toStdString());
-        Expected["1"]["layout"] = Layout.toStdString();
-        if (Labels.isEmpty())
-            Expected["1"].erase("descriptions");
-        else
-            Expected["1"]["descriptions"] = Labels.toStdString();
-        QCOMPARE(Dialog.Data(), QString::fromStdString(Expected.dump()));
+        if (After.isEmpty())
+        {
+            QCOMPARE(Dialog.Data(), Before);
+            return;
+        }
 
         Core C;
         C.Open_Files(File);
         C.Get_MetaData(File)->chan = Dialog.Data();
         QVERIFY(C.Save_File(File));
-        QCOMPARE(Field(File, "chan"), Dialog.Data());
+        json Expected = json::parse(Before.toStdString());
+        Expected[std::to_string(Track)] = json::parse(After.replace('\'', '"').toStdString());
+        QCOMPARE(Field(File, "chan"), QString::fromStdString(Expected.dump()));
     }
 
     //---------------------------------------------------------------------------

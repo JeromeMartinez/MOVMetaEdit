@@ -8,6 +8,7 @@
 
 #include <QItemDelegate>
 #include <QTableWidget>
+#include <QValidator>
 #include <QComboBox>
 #include <QDialog>
 #include <QString>
@@ -27,12 +28,29 @@ public:
 protected slots:
     void handleHighlighted(int Index);
     void handleActivated(int Index);
+    void handleTextEdited();
 
 private:
     QString PreviousText;
     int PreviousCursorPosition;
     int PreviousSelectionStart;
     int PreviousSelectionEnd;
+};
+
+//---------------------------------------------------------------------------
+class ChannelValidator : public QValidator
+{
+    Q_OBJECT
+
+public:
+    ChannelValidator(QComboBox* Parent, int Column);
+    QValidator::State validate(QString& Input, int& Pos) const;
+
+    // Value (codes separated by '+' or special value) of an item of the list, or of names or codes, false if not valid
+    static bool Value(const QComboBox* Box, int Column, const QString& Text, QString& Value);
+
+private:
+    int Column;
 };
 
 //---------------------------------------------------------------------------

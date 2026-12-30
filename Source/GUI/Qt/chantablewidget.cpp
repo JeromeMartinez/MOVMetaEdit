@@ -47,7 +47,10 @@ ChannelComboBox::ChannelComboBox(QWidget* Parent) : QComboBox(Parent)
 
     QLineEdit* Editor = lineEdit();
     if(Editor)
+    {
         Editor->setClearButtonEnabled(true);
+        connect(Editor, SIGNAL(textEdited(const QString&)), this, SLOT(handleTextEdited()));
+    }
 
     connect(this, SIGNAL(highlighted(int)), this, SLOT(handleHighlighted(int))); // TODO: find a better signal for backuping the current state
     connect(this, SIGNAL(activated(int)), this, SLOT(handleActivated(int)));
@@ -77,13 +80,14 @@ void ChannelComboBox::handleActivated(int Index)
         return;
 
     QString NewElement = itemText(Index);
-    QString NewElementData = itemData(Index).toString();
+
+    // Not a channel, can not be mixed with others
+    QStringList Specials(QStringList() << "DELETE" << "ABSENT" << "NODESCRIPTION");
 
     if(PreviousText.isEmpty() ||
        (PreviousSelectionStart == 0 && PreviousSelectionEnd == PreviousText.length()) ||
-       NewElementData == "DELETE" ||
-       NewElementData == "ABSENT" ||
-       NewElementData == "NODESCRIPTION") // Replace all
+       Specials.contains(itemData(findText(PreviousText)).toString()) ||
+       Specials.contains(itemData(Index).toString())) // Replace all
         Editor->setText(NewElement);
     else if (PreviousSelectionStart != PreviousSelectionEnd)
     {
@@ -155,6 +159,52 @@ void ChannelComboBox::handleActivated(int Index)
 }
 
 //---------------------------------------------------------------------------
+void ChannelComboBox::handleTextEdited()
+{
+    // Not the current state anymore
+    PreviousText.clear();
+}
+
+//---------------------------------------------------------------------------
+ChannelValidator::ChannelValidator(QComboBox* Parent, int Column) : QValidator(Parent), Column(Column)
+{
+}
+
+//---------------------------------------------------------------------------
+QValidator::State ChannelValidator::validate(QString& Input, int& Pos) const
+{
+    Q_UNUSED(Pos)
+
+    QString Ignored;
+    return Value(qobject_cast<QComboBox*>(parent()), Column, Input, Ignored) ? QValidator::Acceptable : QValidator::Intermediate;
+}
+
+//---------------------------------------------------------------------------
+bool ChannelValidator::Value(const QComboBox* Box, int Column, const QString& Text, QString& Value)
+{
+    int Pos = Box->findText(Text);
+    if (Pos != -1)
+    {
+        Value = Box->itemData(Pos).toString();
+        return true;
+    }
+
+    vector<uint32_t> Codes(1);
+    bool Ignore = false, Delete = false;
+    if (Column == ChanTableWidget::LAYOUT_COLUMN ? !mp4_chan_ChannelLayoutCode(Text.toStdString(), Codes[0])
+                                                 : !mp4_chan_ChannelCodes(Text.toStdString(), Codes, Ignore, Delete))
+        return false;
+    if (Ignore || Delete)
+        return false;
+
+    QStringList Values;
+    for (auto& Code : Codes)
+        Values.append(QString::number(Code));
+    Value = Values.join("+");
+    return true;
+}
+
+//---------------------------------------------------------------------------
 ChannelDelegate::ChannelDelegate(QObject* Parent) : QItemDelegate(Parent)
 {
 }
@@ -169,20 +219,10 @@ QWidget* ChannelDelegate::createEditor(QWidget* Parent,
     if (!Index.isValid())
         return nullptr;
 
-     QWidget* Editor;
-
-    if (Index.column() == ChanTableWidget::LAYOUT_COLUMN)
-    {
-        Editor=new QComboBox(Parent);
-        ((ChannelComboBox*)Editor)->setEditable(true);
-        ((ChannelComboBox*)Editor)->setValidator(new QIntValidator(0, 0xffffffff, Editor));
-    }
-    else
-    {
-        Editor=new ChannelComboBox(Parent);
-        ((ChannelComboBox*)Editor)->setEditable(true);
-        ((ChannelComboBox*)Editor)->setValidator(new QIntValidator(0, 0xffffffff, Editor));
-    }
+    QComboBox* Editor = Index.column() == ChanTableWidget::LAYOUT_COLUMN ? new QComboBox(Parent) : new ChannelComboBox(Parent);
+    Editor->setEditable(true);
+    Editor->setInsertPolicy(QComboBox::NoInsert);
+    Editor->setValidator(new ChannelValidator(Editor, Index.column()));
 
     return Editor;
 }
@@ -258,7 +298,7 @@ void ChannelDelegate::setEditorData(QWidget* Editor, const QModelIndex& Index) c
         ChannelBox->addItem(mp4_chan_ChannelDescription(305).c_str(), "305");
         ChannelBox->addItem(mp4_chan_ChannelDescription(400).c_str(), "400");
 
-        if (ChannelBox->findData(Index.data(Qt::UserRole).toString()) == -1)
+        if (ChannelBox->findData(Index.data(Qt::UserRole).toString()) == -1 && Index.data(Qt::UserRole).toString() != "DELETE")
         {
             vector<uint32_t> Codes;
             QString Title;
@@ -387,7 +427,7 @@ void ChannelDelegate::setEditorData(QWidget* Editor, const QModelIndex& Index) c
         LayoutBox->addItem(QString(mp4_chan_ChannelLayout(0x9A0005 ).c_str()), "10092549");
 
         if (LayoutBox->findData(Index.data(Qt::UserRole).toString()) == -1)
-            LayoutBox->addItem(Index.data(Qt::UserRole).toString(), Index.data(Qt::UserRole).toString());
+            LayoutBox->addItem(Index.data(Qt::DisplayRole).toString(), Index.data(Qt::UserRole).toString());
 
         LayoutBox->setCurrentIndex(LayoutBox->findData(Index.data(Qt::UserRole).toString()));
     }
@@ -401,58 +441,13 @@ void ChannelDelegate::setModelData(QWidget* Editor,
     if (!Index.isValid() || !Editor || !Model)
         return;
 
-    if (Index.column() == ChanTableWidget::DESC_COLUMN)
-    {
-        ChannelComboBox *ChannelBox = qobject_cast<ChannelComboBox *>(Editor);
-        string CurrentText = ChannelBox->currentText().toStdString();
-        string CurrentData = ChannelBox->currentData().toString().toStdString();
-        if (CurrentData == "NODESCRIPTION" || CurrentData == "ABSENT" || CurrentData == "DELETE")
-            CurrentText = CurrentData;
+    QComboBox* Box = qobject_cast<QComboBox*>(Editor);
+    QString Value;
+    if (!ChannelValidator::Value(Box, Index.column(), Box->currentText(), Value) || Value == Model->data(Index, Qt::UserRole).toString())
+        return;
 
-        QString OldValue = Model->data(Index, Qt::UserRole).toString();
-
-        bool Ignore, Delete;
-        vector<uint32_t> Codes;
-        QString Value;
-        mp4_chan_ChannelCodes(CurrentText, Codes, Ignore, Delete);
-        if (Ignore)
-            Value = "ABSENT";
-        else if (Delete)
-            Value = "DELETE";
-        else
-        {
-            for (auto& Code : Codes)
-            {
-                if (!Value.isEmpty())
-                    Value += "+";
-                Value += QString::fromStdString(mp4_chan_ChannelDescription(Code));
-            }
-        }
-
-        if (Value != OldValue)
-        {
-            Model->setData(Index, Value, Qt::UserRole);
-            emit Value_Changed(Index.row());
-        }
-    }
-    else if (Index.column() == ChanTableWidget::LAYOUT_COLUMN)
-    {
-        QComboBox* LayoutBox = qobject_cast<QComboBox*>(Editor);
-
-        QString OldValue = Model->data(Index, Qt::UserRole).toString();
-
-        bool Ok=false;
-        QString Value=LayoutBox->currentText();
-        Value.toUInt(&Ok);
-        if (!Ok)
-            Value=LayoutBox->currentData().toString();
-
-        if(Value!=OldValue)
-        {
-            Model->setData(Index, Value, Qt::UserRole);
-            emit Value_Changed(Index.row());
-        }
-    }
+    Model->setData(Index, Value, Qt::UserRole);
+    emit Value_Changed(Index.row());
 }
 
 //***************************************************************************
@@ -550,7 +545,7 @@ void ChanTableWidget::Update_Table()
                 QString UserData;
                 bool Descriptions_Modified=false;
 
-                if (Descriptions != Entry.value().end() && Descriptions->is_string())
+                if (Descriptions != Entry.value().end() && Descriptions->is_string() && !Descriptions->get<string>().empty())
                 {
                     Title = QString().fromStdString(Descriptions->get<string>());
                     vector<uint32_t> Codes;
@@ -671,6 +666,18 @@ void ChanTableWidget::On_Value_Changed(int Row)
     string Layout = mp4_chan_ChannelLayout(item(Row, LAYOUT_COLUMN)->data(Qt::UserRole).toString().toUInt());
 
     string Desc = item(Row, DESC_COLUMN)->data(Qt::UserRole).toString().toStdString();
+    vector<uint32_t> Codes;
+    bool Ignore, Delete;
+    if (mp4_chan_ChannelCodes(Desc, Codes, Ignore, Delete) && !Delete)
+    {
+        Desc.clear();
+        for (auto& Code : Codes)
+        {
+            if (!Desc.empty())
+                Desc += "+";
+            Desc += mp4_chan_ChannelDescription(Code);
+        }
+    }
 
     if (Json.contains(Index))
     {
@@ -678,10 +685,9 @@ void ChanTableWidget::On_Value_Changed(int Row)
 
         uint32_t Code;
         mp4_chan_ChannelLayoutCode(Layout, Code);
-        if (Code==0)
+        Json[Index].erase("descriptions");
+        if (Code==0 && (!Desc.empty() || Json[Index] != json::parse(Previous.toStdString())[Index])) // Empty: labels are removed
             Json[Index]["descriptions"] = Desc;
-        else
-            Json[Index].erase("descriptions");
     }
 
     *Channels = QString::fromStdString(Json.dump());
