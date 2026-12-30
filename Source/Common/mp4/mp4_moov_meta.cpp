@@ -37,6 +37,12 @@ void mp4_moov_meta::Read_Internal ()
         SUB_ELEMENT(moov_meta_keys);
         SUB_ELEMENT(moov_meta_ilst);
     SUBS_END();
+
+    if (Chunk.Content.Before_Subs_Content_Size || Chunk.Content.After_Subs_Content_Size)
+        Global->moov_meta_IsRemovable=false;
+    for (size_t Pos=0; Pos<Subs.size(); Pos++)
+        if (Subs[Pos]->Chunk.Header.Name!=Elements::moov_meta_hdlr && Subs[Pos]->Chunk.Header.Name!=Elements::moov_meta_keys && Subs[Pos]->Chunk.Header.Name!=Elements::moov_meta_ilst)
+            Global->moov_meta_IsRemovable=false;
 }
 
 //***************************************************************************

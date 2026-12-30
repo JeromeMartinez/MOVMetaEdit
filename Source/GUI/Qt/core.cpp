@@ -172,10 +172,18 @@ bool Core::Save_File(const QString& FileName)
             Ok &= NewValue.isEmpty() ? H->Remove(Field) : H->Set(Field, NewValue.toStdString());
     };
 
-    if (New.AdIDValid && !New.AdIDRegistry.isEmpty() && !New.AdIDValue.isEmpty() && (New.AdIDRegistry != Old.AdIDRegistry || New.AdIDValue != Old.AdIDValue))
+    if (New.AdIDValid && (New.AdIDRegistry != Old.AdIDRegistry || New.AdIDValue != Old.AdIDValue))
     {
-        Ok &= H->Set("com.universaladid.idregistry", New.AdIDRegistry.toStdString());
-        Ok &= H->Set("com.universaladid.idvalue", New.AdIDValue.toStdString());
+        if (New.AdIDRegistry.isEmpty())
+        {
+            Ok &= H->Remove("com.universaladid.idregistry");
+            Ok &= H->Remove("com.universaladid.idvalue");
+        }
+        else
+        {
+            Ok &= H->Set("com.universaladid.idregistry", New.AdIDRegistry.toStdString());
+            Ok &= H->Set("com.universaladid.idvalue", New.AdIDValue.toStdString());
+        }
     }
     Update("clef", Old.clef, New.clef);
     Update("prof", Old.prof, New.prof);

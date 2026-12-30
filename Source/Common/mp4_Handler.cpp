@@ -2906,7 +2906,44 @@ bool mp4_Handler::Remove(const string &Field)
         return false;
     }
 
-    if (Field=="clef")
+    if (Field=="com.universaladid.idregistry" || Field=="com.universaladid.idvalue")
+    {
+        if (!Chunks->Global->moov_meta_keys || !Chunks->Global->moov_meta_ilst)
+            return true;
+
+        auto& Keys=Chunks->Global->moov_meta_keys->Keys;
+        auto& Items=Chunks->Global->moov_meta_ilst->Items;
+        for (size_t Key_Pos=Keys.size(); Key_Pos; Key_Pos--)
+            if (Keys[Key_Pos-1].Is(Field))
+            {
+                Keys.erase(Keys.begin()+Key_Pos-1);
+                for (size_t Pos=Items.size(); Pos; Pos--)
+                {
+                    auto& Item=Items[Pos-1];
+                    if (Item.name==Key_Pos)
+                        Items.erase(Items.begin()+Pos-1);
+                    else if (Item.name>Key_Pos)
+                        Item.name--;
+                }
+                Chunks->Global->moov_meta_keys_Modified=true;
+                Chunks->Global->moov_meta_ilst_Modified=true;
+            }
+
+        // Nothing else in the meta atom
+        if (Keys.empty() && Chunks->Global->moov_meta_keys_Modified && Chunks->Global->moov_meta_IsRemovable)
+        {
+            delete Chunks->Global->moov_meta_hdlr;
+            Chunks->Global->moov_meta_hdlr=NULL;
+            Chunks->Global->moov_meta_hdlr_Modified=true;
+            delete Chunks->Global->moov_meta_keys;
+            Chunks->Global->moov_meta_keys=NULL;
+            delete Chunks->Global->moov_meta_ilst;
+            Chunks->Global->moov_meta_ilst=NULL;
+        }
+
+        return true;
+    }
+    else if (Field=="clef")
     {
         if (Chunks->Global->moov_trak_FirstVideoIndex!=(size_t)-1 && Chunks->Global->moov_trak_tapt_clef.count(Chunks->Global->moov_trak_FirstVideoIndex))
         {

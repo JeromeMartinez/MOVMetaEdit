@@ -88,6 +88,24 @@ static QByteArray Movie(int Audio_Count = 1, bool Media_At_The_End = false, int 
     return Media_At_The_End ? Ftyp + Moov + Mdat : Ftyp + Mdat + Moov;
 }
 
+//---------------------------------------------------------------------------
+// A movie with metadata, Items: list of keys and values, Begin and End: other content of the atom
+static QByteArray Movie_With_Meta(const QStringList& Items, const QByteArray& Begin = QByteArray(), const QByteArray& End = QByteArray())
+{
+    QByteArray Keys, Values;
+    for (int Pos = 0; Pos < Items.size(); Pos += 2)
+    {
+        const QByteArray Value = Atom("data", Int(1) + Int(0) + Items[Pos + 1].toUtf8());
+        Keys += Atom("mdta", Items[Pos].toUtf8());
+        Values += Int(8 + Value.size()) + Int(Pos / 2 + 1) + Value;
+    }
+
+    const QByteArray Data = Movie();
+    const int Moov_Pos = Data.indexOf("moov");
+    return Data.left(Moov_Pos - 4) + Atom("moov", Data.mid(Moov_Pos + 4) + Atom("meta", Begin +
+        Atom("hdlr", Zero(8) + "mdta" + Zero(12)) + Atom("keys", Int(0) + Int(Items.size() / 2) + Keys) + Atom("ilst", Values) + End));
+}
+
 //***************************************************************************
 // Tests
 //***************************************************************************
@@ -663,6 +681,53 @@ private slots:
         setlocale(LC_CTYPE, Locale.constData());
         QVERIFY(Is_Saved);
         QCOMPARE(Field(File, "com.universaladid.idvalue"), Text);
+    }
+
+    //---------------------------------------------------------------------------
+    void Ad_Id_Removed_data()
+    {
+        QTest::addColumn<QByteArray>("Before");
+        QTest::addColumn<QByteArray>("After");
+
+        const QStringList Registry = QStringList() << "com.universaladid.idregistry" << "example.com";
+        const QStringList Value = QStringList() << "com.universaladid.idvalue" << "Value";
+        const QStringList Other = QStringList() << "com.example.key" << "Other";
+        const QByteArray Free = Atom("free", Zero(4));
+        QTest::newRow("only Ad-ID") << Movie_With_Meta(Registry + Value) << Movie();
+        QTest::newRow("other metadata") << Movie_With_Meta(Registry + Other + Value + Other) << Movie_With_Meta(Other + Other);
+        QTest::newRow("other atom") << Movie_With_Meta(Registry + Value, QByteArray(), Free) << Movie_With_Meta(QStringList(), QByteArray(), Free);
+        QTest::newRow("ISO format") << Movie_With_Meta(Registry + Value, Zero(4)) << Movie_With_Meta(QStringList(), Zero(4));
+        QTest::newRow("only registry") << Movie_With_Meta(Registry) << Movie();
+        QTest::newRow("only value") << Movie_With_Meta(Value + Other) << Movie_With_Meta(Other);
+    }
+
+    void Ad_Id_Removed()
+    {
+        QFETCH(QByteArray, Before);
+        QFETCH(QByteArray, After);
+
+        const QString File = Write("test.mov", Before);
+        Core C;
+        TableWidget Table(0);
+        Table.Setup(&C);
+        Table.show();
+        C.Open_Files(File);
+        Table.Update_Table();
+        QVERIFY(Edit(Table, File, REGISTRY_COLUMN, ""));
+        QVERIFY(Edit(Table, File, VALUE_COLUMN, ""));
+        QVERIFY((*C.Get_Files())[File].Modified());
+        QVERIFY(C.Save_File(File));
+        QCOMPARE(Read(File).toHex(), After.toHex());
+        QVERIFY(!(*C.Get_Files())[File].Modified());
+
+        // Ad-ID can be added again
+        Table.Update_Table();
+        QVERIFY(Edit(Table, File, REGISTRY_COLUMN, "ad-id.org"));
+        QVERIFY(!(*C.Get_Files())[File].Modified());
+        QVERIFY(Edit(Table, File, VALUE_COLUMN, "ABCD1234567"));
+        QVERIFY(C.Save_File(File));
+        QCOMPARE(Field(File, "com.universaladid.idregistry"), QString("ad-id.org"));
+        QCOMPARE(Field(File, "com.universaladid.idvalue"), QString("ABCD1234567"));
     }
 
     //---------------------------------------------------------------------------
