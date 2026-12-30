@@ -12,6 +12,7 @@ The path of the tested binary is in the MOVMETAEDIT environment variable
 """
 
 import os
+import re
 import shutil
 import signal
 import struct
@@ -847,6 +848,37 @@ class HdrMetadata(TestCase):
     def test_no_light_level(self):
         self.write_xml(self.display(7, 1000), levels="")
         self.check(self.content(1), ["--from", "test.xml"], self.content(1000))
+
+    def test_light_levels(self):
+        cll, fall = "<MaxCLL>1000</MaxCLL>", "<MaxFALL>400</MaxFALL>"
+        display = mdcv(PRIMARIES, (1000, 0.005))
+        for levels, expected in ((fall + cll, [clli(1000, 400)]), (cll, [clli(1000, 0)]),
+                                 (fall, [clli(0, 400)]), ("", [])):
+            with self.subTest(levels):  # Was 65535 if there is no value
+                self.write_xml(self.display(7, 1000), levels="<Level6>%s</Level6>" % levels)
+                self.check(mdat_first(video()), ["--from", "test.xml"],
+                           mdat_first(video(display, *expected)))
+
+    def test_separators(self):
+        self.write_xml(self.display(7, 1000))
+        xml = self.read("test.xml")
+        for separator in b",", b", ", b" , ", b"\t", b"\n  ":
+            with self.subTest(separator):
+                self.write(re.sub(rb"(\d) (0\.)", rb"\1%s\2" % separator, xml), "test.xml")
+                self.assertNotEqual(self.read("test.xml"), xml)
+                self.check(mdat_first(video()), ["--from", "test.xml"], self.content(1000))
+
+    def test_out_of_range(self):
+        self.write_xml(self.display(7, 1000))
+        xml = self.read("test.xml")
+        for before, after in ((b">1000</MaxCLL", b">65536</MaxCLL"), (b">400<", b">-1<"),
+                              (b">0.15 0.06<", b">0.15 1.4<"), (b">0.15 0.06<", b">0.15 0.06 0.1<"),
+                              (b">0.005<", b">-1<"), (b">1000</Peak", b">429497</Peak"),
+                              (b">1000</Peak", b">1000 nits</Peak")):
+            with self.subTest(after):
+                self.assertEqual(xml.count(before), 1)
+                self.write(xml.replace(before, after), "test.xml")
+                self.check_unchanged(mdat_first(video()), "--from", "test.xml", code=ERROR)
 
     def test_invalid(self):
         self.write_xml(self.display(7, 1000))

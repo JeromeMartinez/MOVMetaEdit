@@ -2139,9 +2139,21 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
         if (Chunks->Global->moov_trak_FirstVideoIndex==(size_t)-1 || !Chunks->Global->moov_trak[Chunks->Global->moov_trak_FirstVideoIndex]->moov_trak_mdia_minf_stbl_stsd_xxxxVideo_Present)
             return false;
 
-        string tmp;
-        bool mdcv=false, clli=false;
-        double x1=0, y1=0, x2=0, y2=0, x3=0, y3=0, wp_x=0, wp_y=0, luminance_min=0, luminance_max=0, max_cll=-1, max_fall=-1;
+        // Get the numbers of an element, separated by a comma, the position in the parent is not changed
+        auto Text_Get=[](tfsxml_string Parent, const char* Name, string& Text) -> bool
+        {
+            tfsxml_string result;
+            if (tfsxml_last_named(&Parent, &result, Name) || tfsxml_value(&Parent, &result))
+                return false;
+
+            // They are separated by spaces or by a comma in the file, depending on the version of the format
+            istringstream iss(string(result.buf, result.len));
+            string Number;
+            Text.clear();
+            while (iss >> Number)
+                Text+=(Text.empty() || Text.back()==',' || Number[0]==',' ? "" : ",")+Number;
+            return true;
+        };
 
         tfsxml_string tfsxml_priv, tfsxml_priv_backup, result;
         if (tfsxml_init(&tfsxml_priv, (const void*)Value.c_str(), (int)Value.size()) ||
@@ -2154,31 +2166,16 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
 
         tfsxml_priv_backup = tfsxml_priv;
 
+        // 0 is the value of an unknown light level
+        string MaxCLL="0", MaxFALL="0";
+        bool clli=false;
         if (!tfsxml_last_named(&tfsxml_priv, &result, "Level6") && !tfsxml_enter(&tfsxml_priv))
         {
-            if (!tfsxml_last_named(&tfsxml_priv, &result, "MaxCLL"))
-            {
-                if (tfsxml_value(&tfsxml_priv, &result))
-                    return false;
-
-                tmp = string(result.buf, result.len);
-                if (sscanf(tmp.c_str(), "%lf", &max_cll)!=1)
-                    return false;
-            }
-    
-            if (!tfsxml_last_named(&tfsxml_priv, &result, "MaxFALL"))
-            {
-                if (tfsxml_value(&tfsxml_priv, &result))
-                    return false;
-
-                tmp = string(result.buf, result.len);
-                if (sscanf(tmp.c_str(), "%lf", &max_fall)!=1)
-                    return false;
-            }
-
-            clli=true;
+            bool MaxCLL_Present=Text_Get(tfsxml_priv, "MaxCLL", MaxCLL);
+            bool MaxFALL_Present=Text_Get(tfsxml_priv, "MaxFALL", MaxFALL);
+            clli=MaxCLL_Present || MaxFALL_Present;
         }
-    
+
         tfsxml_priv = tfsxml_priv_backup;
 
         if (tfsxml_last_named(&tfsxml_priv, &result, "PluginNode") || tfsxml_enter(&tfsxml_priv) ||
@@ -2196,7 +2193,7 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
                     tfsxml_value(&tfsxml_priv_local, &result_local))
                     continue;
 
-                tmp = string(result_local.buf, result_local.len);
+                string tmp(result_local.buf, result_local.len);
                 size_t id = 0;
                 if (sscanf(tmp.c_str(), "%lu", &id)!=1)
                     continue;
@@ -2224,105 +2221,31 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
         if (tfsxml_enter(&tfsxml_priv))
             return false;
 
+        string Red, Green, Blue, WhitePoint, Max, Min;
         tfsxml_priv_backup = tfsxml_priv;
-        if (tfsxml_last_named(&tfsxml_priv, &result, "Primaries") || tfsxml_enter(&tfsxml_priv))
+        if (tfsxml_last_named(&tfsxml_priv, &result, "Primaries") || tfsxml_enter(&tfsxml_priv) ||
+            !Text_Get(tfsxml_priv, "Red", Red) ||
+            !Text_Get(tfsxml_priv, "Green", Green) ||
+            !Text_Get(tfsxml_priv, "Blue", Blue) ||
+            !Text_Get(tfsxml_priv_backup, "WhitePoint", WhitePoint) ||
+            !Text_Get(tfsxml_priv_backup, "PeakBrightness", Max) ||
+            !Text_Get(tfsxml_priv_backup, "MinimumBrightness", Min))
             return false;
 
-        if (tfsxml_last_named(&tfsxml_priv, &result, "Red"))
+        // Nothing is modified if there is an invalid value
+        string Primaries=Red+','+Green+','+Blue+','+WhitePoint;
+        string Luminance=Max+','+Min;
+        if (!mp4_Numbers("display_primaries", Primaries, Numbers) ||
+            !mp4_Numbers("luminance", Luminance, Numbers) ||
+            !mp4_Numbers("maximum_content_light_level", MaxCLL, Numbers) ||
+            !mp4_Numbers("maximum_frame_average_light_level", MaxFALL, Numbers))
             return false;
 
-        if (tfsxml_value(&tfsxml_priv, &result))
-            return false;
+        if (Simulate)
+            return true;
 
-        tmp = string(result.buf, result.len);
-        if (sscanf(tmp.c_str(), "%lf %lf", &x1, &y1)!=2)
-            return false;
-
-        if (tfsxml_last_named(&tfsxml_priv, &result, "Green"))
-            return false;
-
-        if (tfsxml_value(&tfsxml_priv, &result))
-            return false;
-
-        tmp = string(result.buf, result.len);
-        if (sscanf(tmp.c_str(), "%lf %lf", &x2, &y2)!=2)
-            return false;
-
-        if (tfsxml_last_named(&tfsxml_priv, &result, "Blue"))
-            return false;
-
-        if (tfsxml_value(&tfsxml_priv, &result))
-            return false;
-
-        tmp = string(result.buf, result.len);
-        if (sscanf(tmp.c_str(), "%lf %lf", &x3, &y3)!=2)
-            return false;
-
-        tfsxml_priv = tfsxml_priv_backup;
-        if (tfsxml_last_named(&tfsxml_priv, &result, "WhitePoint"))
-            return false;
-
-        if (tfsxml_value(&tfsxml_priv, &result))
-            return false;
-
-        tmp = string(result.buf, result.len);
-        if (sscanf(tmp.c_str(), "%lf %lf", &wp_x, &wp_y)!=2)
-            return false;
-
-        tfsxml_priv = tfsxml_priv_backup;
-        if (tfsxml_last_named(&tfsxml_priv, &result, "PeakBrightness"))
-            return false;
-
-        if (tfsxml_value(&tfsxml_priv, &result))
-            return false;
-
-        tmp = string(result.buf, result.len);
-        if (sscanf(tmp.c_str(), "%lf", &luminance_max)!=1)
-            return false;
-
-        tfsxml_priv = tfsxml_priv_backup;
-        if (tfsxml_last_named(&tfsxml_priv, &result, "MinimumBrightness"))
-            return false;
-
-        if (tfsxml_value(&tfsxml_priv, &result))
-            return false;
-
-        tmp = string(result.buf, result.len);
-        if (sscanf(tmp.c_str(), "%lf", &luminance_min)!=1)
-            return false;
-
-        mdcv=true;
-
-        if (Chunks->Global->moov_trak_FirstVideoIndex==(size_t)-1)
-            return false;
-
-        if (!Simulate)
-        {
-            if (mdcv)
-            {
-                if (!Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_mdcv.count(Chunks->Global->moov_trak_FirstVideoIndex))
-                    Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_mdcv[Chunks->Global->moov_trak_FirstVideoIndex]=new mp4_Base::global::block_moov_trak_mdia_minf_stbl_stsd_xxxx_mdcv();
-
-                const double Primaries[]={x1, y1, x2, y2, x3, y3, wp_x, wp_y};
-                for (size_t c=0; c<8; c++)
-                    Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_mdcv[Chunks->Global->moov_trak_FirstVideoIndex]->Primaries[mp4_mdcv_Primaries_Order[c]]=Primaries[c];
-                Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_mdcv[Chunks->Global->moov_trak_FirstVideoIndex]->Luminance[0]=luminance_max;
-                Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_mdcv[Chunks->Global->moov_trak_FirstVideoIndex]->Luminance[1]=luminance_min;
-                Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_mdcv_Modified=true;
-            }
-
-            if (clli)
-            {
-                if (!Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_clli.count(Chunks->Global->moov_trak_FirstVideoIndex))
-                    Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_clli[Chunks->Global->moov_trak_FirstVideoIndex]=new mp4_Base::global::block_moov_trak_mdia_minf_stbl_stsd_xxxx_clli();
-
-                Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_clli[Chunks->Global->moov_trak_FirstVideoIndex]->maximum_content_light_level=max_cll;
-                Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_clli[Chunks->Global->moov_trak_FirstVideoIndex]->maximum_frame_average_light_level=max_fall;
-                Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_clli_Modified=true;
-            }
-        }
-
-        return true;
+        return Set("display_primaries", Primaries) && Set("luminance", Luminance) &&
+               (!clli || (Set("maximum_content_light_level", MaxCLL) && Set("maximum_frame_average_light_level", MaxFALL)));
     }
     else if (Field=="clap")
     {
