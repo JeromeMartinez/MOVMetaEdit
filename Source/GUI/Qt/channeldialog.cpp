@@ -5,8 +5,8 @@
 */
 
 #include <QDesktopServices>
-#include <QDesktopWidget>
 #include <QApplication>
+#include <QScreen>
 
 #include "Common/config.h"
 #include "Common/mp4_Handler.h"
@@ -25,8 +25,8 @@ ChannelDialog::ChannelDialog(QString Channels_, QWidget* Parent) : QDialog(Paren
     Ui->setupUi(this);
     setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
 
-    move(QApplication::desktop()->screenGeometry().width() / 10,
-        QApplication::desktop()->screenGeometry().height() / 10);
+    const QSize Size = QApplication::primaryScreen()->size();
+    move(Size.width() / 10, Size.height() / 10);
 
     Ui->Channel_Table->Setup(&Channels);
 }

@@ -259,12 +259,12 @@ void TableWidget::Set_Display(int Row, bool Valid, bool Modified, bool ValueVali
                 Flags &= ~Qt::ItemIsSelectable;
             item(Row, Col)->setFlags(Flags);
         }
-        item(Row, REGISTRY_COLUMN)->setBackgroundColor(QColor(255, 63, 63, 127));
-        item(Row, VALUE_COLUMN)->setBackgroundColor(QColor(255, 63, 63, 127));
+        item(Row, REGISTRY_COLUMN)->setBackground(QColor(255, 63, 63, 127));
+        item(Row, VALUE_COLUMN)->setBackground(QColor(255, 63, 63, 127));
         return;
     }
 
-    item(Row, REGISTRY_COLUMN)->setBackgroundColor(QColor(173, 216, 230, 127));
+    item(Row, REGISTRY_COLUMN)->setBackground(QColor(173, 216, 230, 127));
 
     if (!ValueValid)
     {
@@ -274,7 +274,7 @@ void TableWidget::Set_Display(int Row, bool Valid, bool Modified, bool ValueVali
             Font.setBold(false);
             this->item(Row, Col)->setFont(Font);
         }
-        item(Row, VALUE_COLUMN)->setBackgroundColor(QColor(230, 173, 173, 127));
+        item(Row, VALUE_COLUMN)->setBackground(QColor(230, 173, 173, 127));
         return;
     }
 
@@ -284,7 +284,7 @@ void TableWidget::Set_Display(int Row, bool Valid, bool Modified, bool ValueVali
         Font.setBold(Modified);
         this->item(Row, Col)->setFont(Font);
     }
-    item(Row, VALUE_COLUMN)->setBackgroundColor(QColor(173, 216, 230, 127));
+    item(Row, VALUE_COLUMN)->setBackground(QColor(173, 216, 230, 127));
 }
 
 //---------------------------------------------------------------------------

@@ -1392,7 +1392,7 @@ void TechTableWidget::Set_Display(int Row, bool Valid)
 
         std::string Message((*C->Get_Files())[FileName].H->PerFile_Error.str());
         item(Row, FILE_COLUMN)->setToolTip(Message.c_str());
-        item(Row, FILE_COLUMN)->setBackgroundColor(QColor(255, 63, 63, 127));
+        item(Row, FILE_COLUMN)->setBackground(QColor(255, 63, 63, 127));
         return;
     }
     else

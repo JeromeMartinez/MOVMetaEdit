@@ -437,7 +437,7 @@ void MainWindow::CheckUpdate()
 {
     CheckUpdate_Handle = new QNetworkAccessManager(this);
 
-#if QT_VERSION >=0x040700
+#if QT_VERSION >=0x040700 && QT_VERSION < 0x060000
     if (!CheckUpdate_Handle->networkAccessible())
     {
         CheckUpdate_Handle->deleteLater();
