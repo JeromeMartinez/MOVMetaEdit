@@ -110,6 +110,8 @@ void ComboBoxDelegate::setEditorData(QWidget* Editor, const QModelIndex& Index) 
 
         ComboBox->addItem(Registry, Value);
     }
+
+    ComboBox->setCurrentIndex(ComboBox->findText(Index.data(Qt::EditRole).toString()));
 }
 
 //---------------------------------------------------------------------------
