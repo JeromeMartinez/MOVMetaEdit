@@ -322,6 +322,7 @@ void mp4_Base::Modify_Internal_Subs (int32u Chunk_Name_1, int32u Chunk_Name_2, i
         {
             Chunk.Content.IsModified=true;
             Chunk.Content.Size_IsModified=true;
+            delete Subs[Sub_Pos];
             Subs.erase(Subs.begin()+Sub_Pos);
             Sub_Pos--;
             if (Subs.empty() && !Chunk.Content.Before_Subs_Content_Size && !Chunk.Content.After_Subs_Content_Size)

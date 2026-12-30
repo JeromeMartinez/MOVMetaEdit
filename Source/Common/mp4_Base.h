@@ -756,6 +756,11 @@ public:
                 Size=0;
                 Size_Maximum=0;
             }
+
+            ~buffer()
+            {
+                delete[] Data; //Data=NULL;
+            }
         };
 
         File                In;
@@ -915,6 +920,8 @@ public:
             delete moov_meta_ilst;
             delete moov_meta_keys;
 
+            for (size_t Pos=0; Pos<moov.size(); Pos++)
+                delete moov[Pos];
             for (size_t Pos=0; Pos<moov_trak.size(); Pos++)
                 delete moov_trak[Pos];
             for (map<size_t, block_moov_trak_tapt_xxxx*>::iterator It=moov_trak_tapt_clef.begin(); It!=moov_trak_tapt_clef.end(); ++It)
@@ -1219,8 +1226,8 @@ public: //protected :
          \
         if (Sub) \
         { \
-            Sub->Read(NewChunk); \
             Subs.push_back(Sub); \
+            Sub->Read(NewChunk); \
             if (NewChunk.Content.IsModified) \
                 Chunk.Content.IsModified=true; \
             if (NewChunk.Content.Size_IsModified) \

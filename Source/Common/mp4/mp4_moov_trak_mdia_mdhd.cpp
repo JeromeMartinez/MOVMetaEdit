@@ -18,6 +18,7 @@
 void mp4_moov_trak_mdia_mdhd::Read_Internal()
 {
     Chunk.trak_Index=Global->moov_trak.size()-1;
+    delete Global->moov_trak_mdia_mdhd[Chunk.trak_Index]; //If there are several ones, the last one is used
     Global->moov_trak_mdia_mdhd[Chunk.trak_Index]=new global::block_moov_trak_mdia_mdhd();
 
     Read_Internal_ReadAllInBuffer();
