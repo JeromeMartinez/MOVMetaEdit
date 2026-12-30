@@ -296,6 +296,16 @@ void mp4_Base::Modify_Internal_Subs (int32u Chunk_Name_1, int32u Chunk_Name_2, i
 //***************************************************************************
 
 //---------------------------------------------------------------------------
+static bool Write_At (File &F, int64u Offset, const int8u* Buffer, size_t Size)
+{
+    if (!Size)
+        return true;
+
+    //An error may be detected only when the content is flushed, this is done by the last GoTo()
+    return F.GoTo(Offset) && F.Write(Buffer, Size)==Size && F.GoTo(Offset+Size);
+}
+
+//---------------------------------------------------------------------------
 void mp4_Base::Write ()
 {
     //Header
@@ -493,8 +503,14 @@ void mp4_Base::Write ()
                 int32u2BigEndian(Global->Out_Buffer_Begin.Data+Size_Offset, Size+4);
             }
 
-            Global->mdat->File_Offset_End+=4;
-            Mdat_Position_IsValid=true;
+            //The timecode is written just before the content after mdat
+            int8u* Buffer_New=new int8u[4+Global->Out_Buffer_End.Size];
+            memcpy(Buffer_New, Mdat_Position, 4);
+            if (Global->Out_Buffer_End.Size)
+                memcpy(Buffer_New+4, Global->Out_Buffer_End.Data, Global->Out_Buffer_End.Size);
+            delete[] Global->Out_Buffer_End.Data; Global->Out_Buffer_End.Data=Buffer_New;
+            Global->Out_Buffer_End.Size+=4;
+            Global->Out_Buffer_End.Size_Maximum=Global->Out_Buffer_End.Size;
         }
 
         //Testing if all is OK.
@@ -515,54 +531,47 @@ void mp4_Base::Write ()
             if (!Global->Out.Open(Global->File_Name, File::Access_Read_Write))
                 throw exception_write("Can not open input file in read/write mode");
 
-            //Begin
-            if (Global->Out_Buffer_Begin.Data)
+            int64u Old_Size=Global->Out.Size_Get();
+            int64u New_Size=Mdat_End_Offset+Global->Out_Buffer_End.Size;
+            size_t End_Size=Global->Out_Buffer_End.Size; //Size of the content after mdat overwriting the old one
+
+            //What is after the old end of the file, first because the file is not yet modified if there is no enough space
+            if (New_Size>Old_Size)
             {
-                if (Global->Out.Write(Global->Out_Buffer_Begin.Data, Global->Out_Buffer_Begin.Size)!=Global->Out_Buffer_Begin.Size)
-                    throw exception_write("Can not write input file, file may be CORRUPTED");
+                End_Size-=(size_t)(New_Size-Old_Size);
+                if (!Write_At(Global->Out, Old_Size, Global->Out_Buffer_End.Data+End_Size, Global->Out_Buffer_End.Size-End_Size))
+                {
+                    Global->Out.Truncate(Old_Size);
+                    throw exception_write("Can not write at the end of the file, file is not modified");
+                }
             }
+
+            //Begin
+            if (!Write_At(Global->Out, 0, Global->Out_Buffer_Begin.Data, Global->Out_Buffer_Begin.Size))
+                throw exception_write("Can not write input file, file may be CORRUPTED");
 
             // Optional mdat in-place overwrite for Position metadata.
-            if (Mdat_Position_IsValid && !Mdat_Position_MustExpand)
-            {
-                if (!Global->Out.GoTo(Mdat_Position_Offset))
-                    throw exception_write("Can not seek input file, file may be CORRUPTED");
-                if (Global->Out.Write(Mdat_Position, 4)!=4)
-                    throw exception_write("Can not write input file, file may be CORRUPTED");
-            }
-
-            //Middle
-            if (!Global->Out.GoTo(Mdat_End_Offset))
-                throw exception_write("Can not seek input file, file may be CORRUPTED");
-
-            if (Mdat_Position_MustExpand)
-            {
-                if (Global->Out.Write(Mdat_Position, 4)!=4)
-                    throw exception_write("Can not write input file, file may be CORRUPTED");
-            }
+            if (Mdat_Position_IsValid && !Write_At(Global->Out, Mdat_Position_Offset, Mdat_Position, 4))
+                throw exception_write("Can not write input file, file may be CORRUPTED");
 
             //End
-            if (Global->Out_Buffer_End.Data)
-            {
-                if (Global->Out.Write(Global->Out_Buffer_End.Data, Global->Out_Buffer_End.Size)!=Global->Out_Buffer_End.Size)
-                    throw exception_write("Can not write the file, file may be CORRUPTED");
-            }
+            if (!Write_At(Global->Out, Mdat_End_Offset, Global->Out_Buffer_End.Data, End_Size))
+                throw exception_write("Can not write the file, file may be CORRUPTED");
 
             //Padding
-            int64u Remaining=Global->Out.Size_Get()-Global->Out.Position_Get();
-            if (Remaining)
+            if (New_Size<Old_Size)
             {
-                if (!Global->Out.Truncate()) //Trying to truncate, and fallback to add a free atom if it is not possible
+                if (!Global->Out.Truncate(New_Size) || Global->Out.Size_Get()!=New_Size) //Trying to truncate, and fallback to add a free atom if it is not possible
                 {
+                    int64u Remaining=Old_Size-New_Size;
                     if (Remaining<8)
                         Remaining=8;
                     if (Remaining>0xFFFFFFFF)
                         throw exception_write("Content to put with free atom is too big, file may be CORRUPTED");
-                    int8u* Header=new int8u[Remaining];
-                    int32u2BigEndian(Header, Remaining);
-                    int32u2BigEndian(Header + 4, Elements::free);
-                    memset(Header + 8, 0x00, Remaining-8);
-                    if (Global->Out.Write(Header, Remaining)!=Remaining)
+                    vector<int8u> Free((size_t)Remaining);
+                    int32u2BigEndian(&Free[0], (int32u)Remaining);
+                    int32u2BigEndian(&Free[4], Elements::free);
+                    if (!Write_At(Global->Out, New_Size, &Free[0], Free.size()))
                         throw exception_write("Can not write the file, file may be CORRUPTED");
                 }
             }

@@ -467,6 +467,43 @@ class Files(TestCase):
                         self.assertEqual(dump(self.read("d/a.mov")), dump(self.read()))
                         self.assertEqual(self.read("d/a.mov"), self.read())
 
+    @unittest.skipUnless(resource, "resource limits are not available")
+    def test_many_files_with_error(self):
+        # Files were not closed after an error
+        names = ["%d.mov" % i for i in range(40)]
+        for name in names:
+            self.write(moov_first(b"", video()), name)
+        self.assertEqual(self.run_cli("-p", "9:10", names=names, limits={"RLIMIT_NOFILE": 20}),
+                         ERROR, self.output)
+        self.assertEqual(self.output.count("moov size exceeds free space before mdat atom"), 40,
+                         self.output)
+
+    @unittest.skipUnless(resource, "resource limits are not available")
+    def test_disk_full(self):
+        # Was reported as OK, with a file without its end
+        for data in mdat_first(video(), audio()), moov_first(free(5000), video(), audio()):
+            for args in (["-p", "9:10"], ["--timecode", "01:00:00:00"],
+                         ["--clean", "640x480", "-w", "0.9", "--languages", "fr"],
+                         ["--adid", "ABCD1234000H"]):
+                self.write(data)
+                self.assertEqual(self.run_cli(*args), OK, self.output)
+                expected = self.read()
+                for limit in len(data), len(data) + 3, len(expected) - 1:
+                    if not len(data) <= limit < len(expected):
+                        continue
+                    with self.subTest(args, first=root(data).subs[1].code, limit=limit):
+                        self.write(data)
+                        self.assertEqual(self.run_cli(*args, limits={"RLIMIT_FSIZE": limit}),
+                                         ERROR, self.output)
+                        self.assertEqual(self.read(), data)
+                        self.assertIn("|No ", self.output.replace("| No", "|No "))
+                        self.assertIn("file is not modified", self.output)
+                with self.subTest(args, first=root(data).subs[1].code, limit=None):
+                    self.write(data)
+                    self.assertEqual(self.run_cli(*args, limits={"RLIMIT_FSIZE": len(expected)}),
+                                     OK, self.output)
+                    self.assertEqual(self.read(), expected)
+
     @unittest.skipIf(os.name == "nt" or os.geteuid() == 0, "permissions are not checked")
     def test_read_only(self):
         self.write(mdat_first(video()))

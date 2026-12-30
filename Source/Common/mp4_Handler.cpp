@@ -1344,6 +1344,7 @@ bool mp4_Handler::Save()
     }
     catch (exception_canceled &)
     {
+        Chunks->Global->In.Close();
         Chunks->Global->Out.Close();
         #ifdef MACSTORE
         if (Chunks->Global->Temp_Path.size() && Chunks->Global->Temp_Name.size())
@@ -1369,6 +1370,8 @@ bool mp4_Handler::Save()
     }
     catch (exception &e)
     {
+        Chunks->Global->In.Close();
+        Chunks->Global->Out.Close();
         Errors<<Chunks->Global->File_Name.To_Local() <<": "<<e.what()<<endl;
         PerFile_Error << e.what();
         return false;
