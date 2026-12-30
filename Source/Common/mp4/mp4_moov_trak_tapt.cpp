@@ -49,6 +49,8 @@ size_t mp4_moov_trak_tapt::Insert_Internal (int32u Chunk_Name_Insert)
         default                            :  return Subs.size();
     }
 
+    NewChunk->Chunk.trak_Index=Chunk.trak_Index;
+
     NewChunk->Modify();
     if (!NewChunk->IsRemovable())
     {

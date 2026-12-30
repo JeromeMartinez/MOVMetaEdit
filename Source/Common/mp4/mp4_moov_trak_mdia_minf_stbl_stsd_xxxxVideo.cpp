@@ -116,6 +116,8 @@ size_t mp4_moov_trak_mdia_minf_stbl_stsd_xxxxVideo::Insert_Internal (int32u Chun
         default                                                :  return Subs.size();
     }
 
+    NewChunk->Chunk.trak_Index=Chunk.trak_Index;
+
     NewChunk->Modify();
     if (!NewChunk->IsRemovable())
     {

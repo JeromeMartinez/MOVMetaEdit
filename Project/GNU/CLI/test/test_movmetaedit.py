@@ -648,6 +648,21 @@ class Fields(TestCase):
                       header=tkhd(wscale=0.9), tail=[tapt(clef=(640, 480))]),
                 audio(language=1), audio(chan(MONO), id=3)))
 
+    def test_video_is_not_first_track(self):
+        # Atoms were created with the values of the first track, so they were not written
+        for args, extensions, tail in (
+                (["-p", "9:10"], [pasp(9, 10)], ()), (["--color", "1,1,1"], [colr(1, 1, 1)], ()),
+                (["--field", "2,9"], [fiel(2, 9)], ()), (["--gamma", "2"], [gama(2)], ()),
+                (["--aperture", "4,3,2,1"], [clap(4, 1, 3, 1, 2, 1, 1, 1)], ()),
+                (["--display-primaries", text(PRIMARIES), "--luminance", "1000,0"],
+                 [mdcv(PRIMARIES, (1000, 0))], ()),
+                (["--maximum-content-light-level", "1000"], [clli(1000, 0)], ()),
+                (["--clean", "4x3", "--prod", "6x5", "--pixels", "8x7"], (),
+                 [tapt(clef=(4, 3), prof=(6, 5), enof=(8, 7))])):
+            with self.subTest(args):
+                self.check(mdat_first(audio(id=1), audio(id=2), video(id=3)), args,
+                           mdat_first(audio(id=1), audio(id=2), video(*extensions, id=3, tail=tail)))
+
     def test_no_video(self):
         for data in mdat_first(audio()), mdat_first():
             for args in (["-p", "9:10"], ["-w", "1"], ["--clean", "1x1"], ["--color", "1,1,1"],
