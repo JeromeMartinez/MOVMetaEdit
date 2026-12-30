@@ -6,6 +6,7 @@
 
 #include "movedit_structure.h"
 
+#include <locale.h>
 #include <iostream>
 #include <iomanip>
 #include <sstream>
@@ -83,6 +84,10 @@ static bool pasp_Insert(File &F, const Structure &S, const Structure::track_stru
 
 int main(int argc, char* argv[])
 {
+#ifndef _WIN32
+    setlocale(LC_CTYPE, ""); // Needed for non-ASCII file names
+#endif
+
     if (argc < 2)
     {
         cout << "Usage: " << argv[0] << " FileName [options]" << endl;
@@ -214,7 +219,7 @@ int main(int argc, char* argv[])
     {
         // Name
         string Name = ItemName->To_Local();
-        Name.resize(Max, __T(' '));
+        Name.append(Max - ItemName->size(), ' '); // Name may have more bytes than characters
 
         if ((*Item)->IsOk)
         {
