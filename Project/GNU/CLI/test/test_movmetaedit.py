@@ -1214,6 +1214,26 @@ class Timecode(TestCase):
             self.assertEqual(self.run_cli(*args), OK, self.output)
             self.assertEqual(self.rows()[0]["TimeCode"], "01:02:03:04")
 
+    def test_delete(self):
+        chap = atom(b"chap", struct.pack(">I", 9))
+        both = atom(b"tref", chap, atom(b"tmcd", struct.pack(">I", 3)))
+        args = "--timecode-delete", "--languages", "fr,1=de", "--channels", "1=L"
+        first, second = audio(chan(MONO), id=4), audio(id=5)
+        audios = audio(chan(MONO), id=4, language=1), audio(chan(0, 1), id=5, language=2)
+        for before, after in (
+                ((video(tail=[tref(3)]), first, second, timecode(3)), (video(), *audios)),
+                # The track after a deleted one was ignored, so the reference was kept, and the
+                # audio tracks were not modified
+                ((timecode(3), video(tail=[tref(3)]), first, second), (video(), *audios)),
+                ((timecode(3), timecode(6), video(tail=[both]), first, timecode(7), second),
+                 (video(tail=[atom(b"tref", chap)]), *audios)),
+                ((video(), first, audio(id=5, tail=[tref(3)]), timecode(3), free(8), timecode(6)),
+                 (video(), *audios, free(8)))):
+            row, = self.check(mdat_first(*before), args, mdat_first(*after))
+            self.assertEqual((row["TimeCode"], row["TimeCode M"]), ("", "Y"))
+        self.check(mdat_first(video(tail=[tref(3)]), timecode(3)), args[:1], mdat_first(video()))
+        self.check_unchanged(mdat_first(video(), audio()), *args[:1])
+
     def test_not_existing_timecode(self):
         # Drop frame was accepted with any frame rate, and the skipped frames were accepted
         for rate, *values in ((25, "01:00:00:25", "01:00:00;00"), (24, "00:01:00.02"),

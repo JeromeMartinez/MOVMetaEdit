@@ -1393,53 +1393,6 @@ bool mp4_Handler::Save()
         }
     }
 
-    //Remove timecode tracks and chunks
-    if (Chunks->Global->TimeCode_Track_Delete)
-    {
-        size_t trak_Index=0;
-        for (size_t Pos=0; Pos<Chunks->Subs.size(); Pos++)
-        {
-            if (Chunks->Subs[Pos]->Chunk.Header.Name==Elements::moov)
-            {
-                for (size_t Pos2=0; Pos2<Chunks->Subs[Pos]->Subs.size(); Pos2++)
-                {
-                    for (size_t Pos3=0; Pos3<Chunks->Subs[Pos]->Subs[Pos2]->Subs.size(); Pos3++)
-                    {
-                        if (Chunks->Subs[Pos]->Subs[Pos2]->Subs[Pos3]->Chunk.Header.Name==Elements::moov_trak_tref)
-                        {
-                            for (size_t Pos4=0; Pos4<Chunks->Subs[Pos]->Subs[Pos2]->Subs[Pos3]->Subs.size(); Pos4++)
-                            {
-                                if (Chunks->Subs[Pos]->Subs[Pos2]->Subs[Pos3]->Subs[Pos4]->Chunk.Header.Name==Elements::moov_trak_tref_tmcd)
-                                {
-                                    Chunks->Subs[Pos]->Subs[Pos2]->Modify(Elements::moov_trak_tref, Elements::moov_trak_tref_tmcd);
-                                    Chunks->Subs[Pos]->Chunk.Content.IsModified=true;
-                                    Chunks->Subs[Pos]->Chunk.Content.Size_IsModified=true;
-                                    Chunks->Chunk.Content.IsModified=true;
-                                    Chunks->Chunk.Content.Size_IsModified=true;
-                                    break;
-                                }
-                            }
-                        }
-                    }
-
-                    if (Chunks->Subs[Pos]->Subs[Pos2]->Chunk.Header.Name==Elements::moov_trak)
-                    {
-                        if (trak_Index<Chunks->Global->moov_trak.size() && Chunks->Global->moov_trak[trak_Index]->IsTimeCode)
-                        {
-                            delete Chunks->Subs[Pos]->Subs[Pos2];
-                            Chunks->Subs[Pos]->Subs.erase(Chunks->Subs[Pos]->Subs.begin()+Pos2);
-                            Chunks->Subs[Pos]->Chunk.Content.IsModified=true;
-                            Chunks->Subs[Pos]->Chunk.Content.Size_IsModified=true;
-                            Chunks->Chunk.Content.IsModified=true;
-                            Chunks->Chunk.Content.Size_IsModified=true;
-                        }
-                        trak_Index++;
-                    }
-                }
-            }
-        }
-    }
-
     // Modify mdhd in all audio tracks
     if (Chunks->Global->moov_trak_mdia_mdhd_Modified)
     {
@@ -1493,6 +1446,54 @@ bool mp4_Handler::Save()
                                                                   Elements::moov_trak_mdia_minf_stbl_stsd,
                                                                   Elements::moov_trak_mdia_minf_stbl_stsd_xxxxSound,
                                                                   Elements::moov_trak_mdia_minf_stbl_stsd_xxxx_chan);
+                        }
+                        trak_Index++;
+                    }
+                }
+            }
+        }
+    }
+
+    //Remove timecode tracks and chunks, after the modification of the other tracks because they are found by their position
+    if (Chunks->Global->TimeCode_Track_Delete)
+    {
+        size_t trak_Index=0;
+        for (size_t Pos=0; Pos<Chunks->Subs.size(); Pos++)
+        {
+            if (Chunks->Subs[Pos]->Chunk.Header.Name==Elements::moov)
+            {
+                for (size_t Pos2=0; Pos2<Chunks->Subs[Pos]->Subs.size(); Pos2++)
+                {
+                    for (size_t Pos3=0; Pos3<Chunks->Subs[Pos]->Subs[Pos2]->Subs.size(); Pos3++)
+                    {
+                        if (Chunks->Subs[Pos]->Subs[Pos2]->Subs[Pos3]->Chunk.Header.Name==Elements::moov_trak_tref)
+                        {
+                            for (size_t Pos4=0; Pos4<Chunks->Subs[Pos]->Subs[Pos2]->Subs[Pos3]->Subs.size(); Pos4++)
+                            {
+                                if (Chunks->Subs[Pos]->Subs[Pos2]->Subs[Pos3]->Subs[Pos4]->Chunk.Header.Name==Elements::moov_trak_tref_tmcd)
+                                {
+                                    Chunks->Subs[Pos]->Subs[Pos2]->Modify(Elements::moov_trak_tref, Elements::moov_trak_tref_tmcd);
+                                    Chunks->Subs[Pos]->Chunk.Content.IsModified=true;
+                                    Chunks->Subs[Pos]->Chunk.Content.Size_IsModified=true;
+                                    Chunks->Chunk.Content.IsModified=true;
+                                    Chunks->Chunk.Content.Size_IsModified=true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+
+                    if (Chunks->Subs[Pos]->Subs[Pos2]->Chunk.Header.Name==Elements::moov_trak)
+                    {
+                        if (trak_Index<Chunks->Global->moov_trak.size() && Chunks->Global->moov_trak[trak_Index]->IsTimeCode)
+                        {
+                            delete Chunks->Subs[Pos]->Subs[Pos2];
+                            Chunks->Subs[Pos]->Subs.erase(Chunks->Subs[Pos]->Subs.begin()+Pos2);
+                            Pos2--; // The next atom has now this position
+                            Chunks->Subs[Pos]->Chunk.Content.IsModified=true;
+                            Chunks->Subs[Pos]->Chunk.Content.Size_IsModified=true;
+                            Chunks->Chunk.Content.IsModified=true;
+                            Chunks->Chunk.Content.Size_IsModified=true;
                         }
                         trak_Index++;
                     }
