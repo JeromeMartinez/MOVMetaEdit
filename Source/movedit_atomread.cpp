@@ -85,9 +85,7 @@ bool atom::Parse()
 
 atom* atom::Next()
 {
-    int64u CurrentOffset = StreamOffset + HeaderSize + DataSize;
-    for (vector<atom*>::iterator Sub = Subs.begin(); Sub != Subs.end(); Sub++)
-        CurrentOffset += (*Sub)->TotalSize;
+    uint64_t CurrentOffset = Subs.empty() ? (StreamOffset + HeaderSize + DataSize) : (Subs.back()->StreamOffset + Subs.back()->TotalSize);
     if (CurrentOffset + 8 > StreamOffset + TotalSize)
         return NULL; //No more space
     F->GoTo(CurrentOffset);

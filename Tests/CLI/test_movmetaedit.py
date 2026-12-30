@@ -451,6 +451,12 @@ class InsertPar(TestCase):
         self.check(moov_first(b"", video()), ["-p", "-w"], [(WSCALE_09, [[]])],
                    code=WARNING)
 
+    def test_many_fragments(self):
+        # Duration was quadratic, 1 minute with this file (one fragment per frame)
+        fragments = (atom(b"moof", bytes(8)) + atom(b"mdat", bytes(8))) * 100000
+        self.check_result(moov_first(free(100), video()) + fragments, ["-p"],
+                          moov_first(free(84), video(entry(pasp(9, 10)))) + fragments)
+
     def test_null_bytes_at_the_end_of_a_list(self):
         # File was rejected if there are 8 null bytes or more
         for size in 0, 4, 8, 12, 100:
