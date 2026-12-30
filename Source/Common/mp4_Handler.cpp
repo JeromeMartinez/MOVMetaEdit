@@ -856,6 +856,22 @@ int64u stts_TotalSampleDuration(const vector<mp4_Base::global::block_moov_trak_m
 }
 
 //---------------------------------------------------------------------------
+// Duration of most of the samples
+int32u stts_SampleDuration(const vector<mp4_Base::global::block_moov_trak_mdia_minf_stbl_stts::entry>& SttsEntries)
+{
+    map<int32u, int64u> SampleCounts;
+    int32u SampleDuration=0;
+    for (const auto& Entry : SttsEntries)
+    {
+        SampleCounts[Entry.SampleDuration]+=Entry.SampleCount;
+        if (SampleCounts[Entry.SampleDuration]>SampleCounts[SampleDuration])
+            SampleDuration=Entry.SampleDuration;
+    }
+
+    return SampleDuration;
+}
+
+//---------------------------------------------------------------------------
 // Nominal frame rate of a timecode track, or of the first video track if it is not known (e.g. new timecode track), 0 if there is none
 int32u tmcd_FramesPerSecond(const mp4_Base::global* Global, size_t trak_Index)
 {
@@ -2425,6 +2441,11 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
             PerFile_Error << "Cannot set tmcd; creating a timecode track is not supported when multiple mdat boxes are present";
             return false;
         }
+        else if (Chunks->Global->moov_trak_tkhd.find(Chunks->Global->moov_trak_FirstVideoIndex)==Chunks->Global->moov_trak_tkhd.end())
+        {
+            PerFile_Error << "Cannot set tmcd; tkhd box is not present in the video track";
+            return false;
+        }
 
         int32u VideoTimeScale=Chunks->Global->moov_trak_mdia_mdhd[Chunks->Global->moov_trak_FirstVideoIndex]->TimeScale;
         const vector<mp4_Base::global::block_moov_trak_mdia_minf_stbl_stts::entry>& SttsEntries=Chunks->Global->moov_trak_mdia_minf_stbl_stts[Chunks->Global->moov_trak_FirstVideoIndex]->Entries;
@@ -2456,22 +2477,40 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
                 Chunks->Global->moov_trak_tref_tmcd[Chunks->Global->moov_trak_FirstVideoIndex]->TrackID=(int32u)-1; // This will trigger the creation of a new timecode track during the save process
                 Chunks->Global->moov_trak_tref_tmcd_Modified=true;
 
-                int64u TotalSampleDuration=stts_TotalSampleDuration(SttsEntries);
+                int64u TrackDuration=Chunks->Global->moov_trak_tkhd[Chunks->Global->moov_trak_FirstVideoIndex]->Duration; // In time scale of the movie
+                int32u TotalSampleDuration=(int32u)min(stts_TotalSampleDuration(SttsEntries), (int64u)0xFFFFFFFF); // In time scale of the media
+                int32u FrameTimeScale=VideoTimeScale;
+                int32u FrameDuration=stts_SampleDuration(SttsEntries);
+                if (!FrameDuration || ((int64u)FrameTimeScale+FrameDuration/2)/FrameDuration!=FramesPerSecond) // e.g. variable frame rate
+                {
+                    FrameTimeScale=FramesPerSecond;
+                    FrameDuration=1;
+                }
 
                 // mdat
                 Chunks->Global->mdat->Position_Offset=Chunks->Global->mdat->File_Offset_End;
 
                 // tkhd
                 Chunks->Global->moov_trak_tkhd[(size_t)-1]=new mp4_Base::global::block_moov_trak_tkhd();
+                Chunks->Global->moov_trak_tkhd[(size_t)-1]->Version=TrackDuration>0xFFFFFFFF?1:0;
                 Chunks->Global->moov_trak_tkhd[(size_t)-1]->Flags=0x00000002;
                 Chunks->Global->moov_trak_tkhd[(size_t)-1]->TrackID=(int32u)-1; // Updated later
-                Chunks->Global->moov_trak_tkhd[(size_t)-1]->Duration=Chunks->Global->moov_trak_tkhd[Chunks->Global->moov_trak_FirstVideoIndex]->Duration;
+                Chunks->Global->moov_trak_tkhd[(size_t)-1]->Duration=TrackDuration;
                 Chunks->Global->moov_trak_tkhd_Modified=true;
 
-                // elst
+                // elst, with the empty edits at the beginning of the video track
                 Chunks->Global->moov_trak_edts_elst[(int64u)-1]=new mp4_Base::global::block_moov_trak_edts_elst();
+                Chunks->Global->moov_trak_edts_elst[(int64u)-1]->Version=TrackDuration>0xFFFFFFFF?1:0;
+                if (Chunks->Global->moov_trak_edts_elst.count(Chunks->Global->moov_trak_FirstVideoIndex))
+                    for (const auto& Entry : Chunks->Global->moov_trak_edts_elst[Chunks->Global->moov_trak_FirstVideoIndex]->Entries)
+                    {
+                        if (Entry.MediaTime!=-1 || Entry.TrackDuration>=TrackDuration)
+                            break;
+                        Chunks->Global->moov_trak_edts_elst[(int64u)-1]->Entries.push_back(Entry);
+                        TrackDuration-=Entry.TrackDuration;
+                    }
                 Chunks->Global->moov_trak_edts_elst[(int64u)-1]->Entries.push_back(mp4_Base::global::block_moov_trak_edts_elst::entry());
-                Chunks->Global->moov_trak_edts_elst[(int64u)-1]->Entries.back().TrackDuration=(int32u)TotalSampleDuration;
+                Chunks->Global->moov_trak_edts_elst[(int64u)-1]->Entries.back().TrackDuration=TrackDuration;
                 Chunks->Global->moov_trak_edts_elst[(int64u)-1]->Entries.back().MediaTime=0;
                 Chunks->Global->moov_trak_edts_elst[(int64u)-1]->Entries.back().MediaRateInteger=1;
                 Chunks->Global->moov_trak_edts_elst[(int64u)-1]->Entries.back().MediaRateFraction=0;
@@ -2480,7 +2519,7 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
                 // mdhd
                 Chunks->Global->moov_trak_mdia_mdhd[(int64u)-1]=new mp4_Base::global::block_moov_trak_mdia_mdhd();
                 Chunks->Global->moov_trak_mdia_mdhd[(int64u)-1]->TimeScale=VideoTimeScale;
-                Chunks->Global->moov_trak_mdia_mdhd[(int64u)-1]->Duration=Chunks->Global->moov_trak_mdia_mdhd[Chunks->Global->moov_trak_FirstVideoIndex]->Duration;
+                Chunks->Global->moov_trak_mdia_mdhd[(int64u)-1]->Duration=TotalSampleDuration;
                 Chunks->Global->moov_trak_mdia_mdhd_Modified=true;
 
                 // hdlr (mdia)
@@ -2528,9 +2567,10 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
 
                 //tmcd (sample description)
                 Chunks->Global->moov_trak_mdia_minf_stbl_stsd_tmcd[(int64u)-1]=new mp4_Base::global::block_moov_trak_mdia_minf_stbl_stsd_tmcd();
+                Chunks->Global->moov_trak_mdia_minf_stbl_stsd_tmcd[(int64u)-1]->DataReferenceIndex=1;
                 Chunks->Global->moov_trak_mdia_minf_stbl_stsd_tmcd[(int64u)-1]->Flags=IsDropFrame?flags_DropFrameMask:0;
-                Chunks->Global->moov_trak_mdia_minf_stbl_stsd_tmcd[(int64u)-1]->TimeScale=VideoTimeScale;
-                Chunks->Global->moov_trak_mdia_minf_stbl_stsd_tmcd[(int64u)-1]->FrameDuration=VideoTimeScale/FramesPerSecond;
+                Chunks->Global->moov_trak_mdia_minf_stbl_stsd_tmcd[(int64u)-1]->TimeScale=FrameTimeScale;
+                Chunks->Global->moov_trak_mdia_minf_stbl_stsd_tmcd[(int64u)-1]->FrameDuration=FrameDuration;
                 Chunks->Global->moov_trak_mdia_minf_stbl_stsd_tmcd[(int64u)-1]->NumberOfFrames=FramesPerSecond;
                 Chunks->Global->moov_trak_mdia_minf_stbl_stsd_tmcd_Modified=true;
 

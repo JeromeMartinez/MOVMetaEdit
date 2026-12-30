@@ -114,8 +114,8 @@ def stsd(*entries, version=0):
     return full_atom(b"stsd", struct.pack(">I", len(entries)), *entries, version=version)
 
 
-def tkhd(id=1, width=720, height=480, wscale=1, version=0, flags=15, duration=10000):
-    times = struct.pack(">IIIII" if version == 0 else ">QQIIQ", 1, 2, id, 0, duration)
+def tkhd(id=1, width=720, height=480, wscale=1, version=0, flags=15, duration=10000, dates=(1, 2)):
+    times = struct.pack(">IIIII" if version == 0 else ">QQIIQ", *dates, id, 0, duration)
     return full_atom(b"tkhd", times, bytes(16), fixed(wscale), bytes(12), fixed(1), bytes(12),
                      struct.pack(">III", 0x40000000, width << 16, height << 16),
                      version=version, flags=flags)
@@ -128,8 +128,8 @@ def elst(*entries, version=0):
         for duration, time, rate in entries], version=version)
 
 
-def mdhd(language=0, version=0, timescale=FRAME_RATE * 1000, duration=10000):
-    times = struct.pack(">IIII" if version == 0 else ">QQIQ", 1, 2, timescale, duration)
+def mdhd(language=0, version=0, timescale=FRAME_RATE * 1000, duration=10000, dates=(1, 2)):
+    times = struct.pack(">IIII" if version == 0 else ">QQIQ", *dates, timescale, duration)
     return full_atom(b"mdhd", times, struct.pack(">HH", language, 0), version=version)
 
 
@@ -153,8 +153,8 @@ def table(code, *entries):
                      *[struct.pack(">%dI" % len(entry), *entry) for entry in entries])
 
 
-def stbl(description, samples=10, duration=1000, sample_size=10, offset=0):
-    return atom(b"stbl", description, table(b"stts", (samples, duration)),
+def stbl(description, samples=10, duration=1000, sample_size=10, offset=0, stts=None):
+    return atom(b"stbl", description, stts or table(b"stts", (samples, duration)),
                 table(b"stsc", (1, samples, 1)),
                 full_atom(b"stsz", struct.pack(">II", sample_size, samples)),
                 table(b"stco", (offset,)))
@@ -171,10 +171,10 @@ def trak(kind, media_header, sample_table, *tail, id, header=None, language=0, m
                           sample_table)), *tail)
 
 
-def video(*extensions, tail=(), id=1, entry=None, **kwargs):
+def video(*extensions, tail=(), id=1, entry=None, stts=None, **kwargs):
     """tail: what is after the media"""
     return trak(b"vide", full_atom(b"vmhd", bytes(8), flags=1),
-                stbl(stsd(entry or video_entry(*extensions))), *tail, id=id, **kwargs)
+                stbl(stsd(entry or video_entry(*extensions)), stts=stts), *tail, id=id, **kwargs)
 
 
 def audio(*extensions, tail=(), id=2, version=0, **kwargs):
@@ -1050,6 +1050,76 @@ class Timecode(TestCase):
 
     def test_modify(self):
         self.check_timecode("01:02:03:04", (0,), (3723 * FRAME_RATE + 4,))
+
+    def created(self, id=3, timescale=FRAME_RATE * 1000, duration=10000, frames=FRAME_RATE,
+                rate=(FRAME_RATE * 1000, 1000), flags=0, header=None, edits=None):
+        """Timecode track created by the tool"""
+        gmhd = atom(
+            b"gmhd", full_atom(b"gmin", struct.pack(">6H", 64, 32768, 32768, 32768, 0, 0)),
+            atom(b"text", fixed(1), bytes(12), fixed(1), bytes(12), struct.pack(">I", 1 << 30)),
+            atom(b"tmcd", full_atom(b"tcmi", struct.pack(">10H", 0, 0, 12, 0, 0, 0, 0, 65535, 65535,
+                                                         65535), b"\x0dLucida Grande")))
+        minf = atom(b"minf", gmhd, hdlr(b"dhlr", b"url ", b"DataHandler"),
+                    atom(b"dinf", full_atom(b"dref", struct.pack(">I", 1),
+                                            full_atom(b"url ", flags=1))),
+                    stbl(stsd(tmcd(flags, *rate, frames)), 1, duration, 4,
+                         len(FTYP) + 8 + len(MEDIA)))
+        return atom(b"trak", header or tkhd(id, 0, 0, flags=2, dates=(0, 0)),
+                    atom(b"edts", edits or elst((10000, 0, 1))),
+                    atom(b"mdia", mdhd(timescale=timescale, duration=duration, dates=(0, 0)),
+                         hdlr(b"mhlr", b"tmcd", b"TimeCodeHandler"), minf))
+
+    def check_created(self, timecode, number, track, **kwargs):
+        """kwargs: video track"""
+        row, = self.check(
+            FTYP + MDAT + moov(video(**kwargs), audio()), ["--timecode", timecode],
+            FTYP + atom(b"mdat", MEDIA, struct.pack(">I", number)) + moov(
+                video(tail=[tref(3)], **kwargs), audio(), track))
+        self.assertEqual((row["TimeCode"], row["TimeCode M"]), (timecode, "Y"))
+
+    def test_create(self):
+        self.check_created("01:00:00:00", 90000, self.created())
+
+    def test_create_with_other_time_scale(self):
+        # Duration in the edit list was in the time scale of the media, and frame duration was 1000
+        ntsc = dict(timescale=30000, duration=299299, rate=(30000, 1001), frames=30, flags=1)
+        media = dict(stts=table(b"stts", (299, 1001)), media=mdhd(timescale=30000, duration=299299))
+        self.check_created(
+            "01:00:00;00", 107892, self.created(
+                edits=elst((9977, 0, 1)), **ntsc,
+                header=tkhd(3, 0, 0, flags=2, dates=(0, 0), duration=9977)),
+            header=tkhd(duration=9977), edits=elst((9977, 2002, 1)), **media)
+        # The track starts at the same time as the video track
+        self.check_created(
+            "01:00:00;00", 107892, self.created(
+                edits=elst((100, -1, 1), (200, -1, 1), (9977, 0, 1)), **ntsc,
+                header=tkhd(3, 0, 0, flags=2, dates=(0, 0), duration=10277)),
+            header=tkhd(duration=10277), edits=elst((100, -1, 1), (200, -1, 1), (9977, 2002, 1)),
+            **media)
+
+    def test_create_with_variable_frame_rate(self):
+        # 29.97 and 59.94 fps in milliseconds, 23.976 fps with 600, then the frame rate changes
+        for timescale, frames, rate, *stts in (
+                (1000, 30, (1000, 33), (1, 34), (2, 33), (1, 34), (298, 33)),
+                (1000, 60, (60, 1), *((2, 17), (1, 16)) * 250),
+                (600, 24, (600, 25), *((3, 25), (1, 26)) * 50),
+                (600, 20, (20, 1), (100, 1), (99, 60))):
+            duration = sum(count * duration for count, duration in stts)
+            with self.subTest(rate=rate):
+                self.check_created(
+                    "00:00:01:00", frames, self.created(
+                        timescale=timescale, duration=duration, frames=frames, rate=rate),
+                    stts=table(b"stts", *stts), media=mdhd(timescale=timescale, duration=duration))
+
+    def test_create_with_big_durations(self):
+        self.check_created(
+            "00:00:01:00", 25, self.created(
+                timescale=4000000000, duration=0xFFFFFFFF, rate=(4000000000, 160000000),
+                edits=elst((2 ** 33 + 1, 0, 1), version=1),
+                header=tkhd(3, 0, 0, flags=2, dates=(0, 0), version=1, duration=2 ** 33 + 1)),
+            header=tkhd(version=1, duration=2 ** 33 + 1),
+            stts=table(b"stts", (100, 160000000)),
+            media=mdhd(version=1, timescale=4000000000, duration=16000000000))
 
     def test_drop_frame_flag(self):
         # End of the description, e.g. name of the source, was removed
