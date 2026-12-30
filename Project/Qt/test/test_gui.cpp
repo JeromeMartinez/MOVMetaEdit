@@ -518,9 +518,10 @@ private slots:
         {
             { "ad-id.org", "ABCD1234567" },
             { "ad-id.org", "EFGH1234567H" },
+            { "ad-id.org", "ijkl1234567h" }, // Must be written in upper case
             { "example.com", "Other value" },
         };
-        for (int Pos = 0; Pos < 3; Pos++)
+        for (int Pos = 0; Pos < 4; Pos++)
         {
             QVERIFY(Edit(Table, File, REGISTRY_COLUMN, Values[Pos][0]));
             QVERIFY(Edit(Table, File, VALUE_COLUMN, Values[Pos][1]));
@@ -530,7 +531,7 @@ private slots:
             Table.Update_Table();
             QVERIFY(!Table.item(0, VALUE_COLUMN)->font().bold());
             QCOMPARE(Field(File, "com.universaladid.idregistry"), QString(Values[Pos][0]));
-            QCOMPARE(Field(File, "com.universaladid.idvalue"), QString(Values[Pos][1]));
+            QCOMPARE(Field(File, "com.universaladid.idvalue"), Pos == 2 ? QString(Values[Pos][1]).toUpper() : QString(Values[Pos][1]));
         }
 
         // Text is in UTF-8 in the file, whatever is the encoding of the system

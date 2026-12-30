@@ -429,9 +429,6 @@ void TableWidget::On_Value_Changed(int Row)
             return;
 
     //(*C->Get_Files())[FileName].Modified = false;
-    MetaData->AdIDRegistry = Registry;
-    MetaData->AdIDValue = Value;
-
     QValidator::State State = QValidator::Invalid;
     int Pos = 0;
     if (Registry == "ad-id.org")
@@ -441,6 +438,8 @@ void TableWidget::On_Value_Changed(int Row)
     else
         State = OtherValidator().validate(Value, Pos);
 
+    MetaData->AdIDRegistry = Registry;
+    MetaData->AdIDValue = Value; // After the validation, which puts it in upper case
     MetaData->AdIDValid = State == QValidator::Acceptable;
     //bool Modified = *MetaData != (*C->Get_Files())[FileName].Previous && State == QValidator::Acceptable;
     //(*C->Get_Files())[FileName].Modified = Modified;
