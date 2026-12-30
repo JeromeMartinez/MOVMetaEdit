@@ -11,6 +11,7 @@
 #include <iomanip>
 #include <cstdlib>
 #include <cmath>
+#include <set>
 #include <unordered_map>
 #include <iostream>
 #include <algorithm>
@@ -906,6 +907,27 @@ size_t tref_tmcd_trak_Index(const mp4_Base::global* Global)
     return (size_t)-1;
 }
 
+//---------------------------------------------------------------------------
+// ID for a new track, the next one of the header of the movie is updated
+int32u mvhd_TrackID_New(mp4_Base::global* Global)
+{
+    set<int32u> TrackIDs;
+    for (const auto& tkhd : Global->moov_trak_tkhd)
+        TrackIDs.insert(tkhd.second->TrackID);
+
+    // The next ID is bigger than all the IDs in use, the maximum value means that an unused ID must be searched
+    const int64u Maximum=(int32u)-1;
+    int64u NextTrackID=max((int64u)Global->moov_mvhd_NextTrackID, (TrackIDs.empty()?0:(int64u)*TrackIDs.rbegin())+1);
+    int32u TrackID;
+    if (NextTrackID<Maximum)
+        TrackID=(int32u)NextTrackID++;
+    else
+        for (TrackID=1; TrackIDs.count(TrackID); TrackID++);
+    Global->moov_mvhd_NextTrackID=(int32u)min(NextTrackID, Maximum);
+
+    return TrackID;
+}
+
 //***************************************************************************
 // Constructor/Destructor
 //***************************************************************************
@@ -1034,10 +1056,10 @@ bool mp4_Handler::Save()
 
 
     // Modify/add tmcd timecode track for first video track
-    if (Chunks->Global->moov_trak_tref_tmcd.count(Chunks->Global->moov_trak_FirstVideoIndex) &&
-        Chunks->Global->moov_trak_tref_tmcd[Chunks->Global->moov_trak_FirstVideoIndex]->TrackID==(int32u)-1)
+    if (Chunks->Global->moov_trak_tkhd.count((size_t)-1)) // New track, see Set()
     {
         size_t trak_Index=Chunks->Global->moov_trak.size();
+        int32u TrackID=0;
 
         for (size_t Pos=0; Pos<Chunks->Subs.size(); Pos++)
         {
@@ -1057,10 +1079,15 @@ bool mp4_Handler::Save()
                 // tkhd
                 mp4_Base::global::block_moov_trak_tkhd* tkhd=Chunks->Global->moov_trak_tkhd[(size_t)-1];
                 Chunks->Global->moov_trak_tkhd.erase((size_t)-1);
-                tkhd->TrackID=(int32u)(trak_Index+1);
+                TrackID=mvhd_TrackID_New(Chunks->Global);
+                tkhd->TrackID=TrackID;
                 Chunks->Global->moov_trak_tkhd[trak_Index]=tkhd;
 
                 Chunks->Subs[Pos]->Subs[NewChunkPos]->Modify(Elements::moov_trak_tkhd);
+
+                // mvhd
+                Chunks->Subs[Pos]->Modify(Elements::moov_mvhd);
+
                 // elst
                 mp4_Base::global::block_moov_trak_edts_elst* elst=Chunks->Global->moov_trak_edts_elst[(int64u)-1];
                 Chunks->Global->moov_trak_edts_elst.erase((int64u)-1);
@@ -1215,7 +1242,7 @@ bool mp4_Handler::Save()
         {
             //TODO: error
         }
-        Chunks->Global->moov_trak_tref_tmcd[Chunks->Global->moov_trak_FirstVideoIndex]->TrackID=trak_Index+1;
+        Chunks->Global->moov_trak_tref_tmcd[Chunks->Global->moov_trak_FirstVideoIndex]->TrackID=TrackID;
     }
     else if (Chunks->Global->moov_trak_mdia_minf_stbl_stsd_tmcd_Modified)
     {
@@ -2474,7 +2501,7 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
             {
                 Chunks->Global->moov_trak_tref_tmcd[Chunks->Global->moov_trak_FirstVideoIndex]=new mp4_Base::global::block_moov_trak_tref_tmcd();
 
-                Chunks->Global->moov_trak_tref_tmcd[Chunks->Global->moov_trak_FirstVideoIndex]->TrackID=(int32u)-1; // This will trigger the creation of a new timecode track during the save process
+                Chunks->Global->moov_trak_tref_tmcd[Chunks->Global->moov_trak_FirstVideoIndex]->TrackID=(int32u)-1; // Updated later
                 Chunks->Global->moov_trak_tref_tmcd_Modified=true;
 
                 int64u TrackDuration=Chunks->Global->moov_trak_tkhd[Chunks->Global->moov_trak_FirstVideoIndex]->Duration; // In time scale of the movie
@@ -2490,7 +2517,7 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
                 // mdat
                 Chunks->Global->mdat->Position_Offset=Chunks->Global->mdat->File_Offset_End;
 
-                // tkhd
+                // tkhd, this will trigger the creation of a new timecode track during the save process
                 Chunks->Global->moov_trak_tkhd[(size_t)-1]=new mp4_Base::global::block_moov_trak_tkhd();
                 Chunks->Global->moov_trak_tkhd[(size_t)-1]->Version=TrackDuration>0xFFFFFFFF?1:0;
                 Chunks->Global->moov_trak_tkhd[(size_t)-1]->Flags=0x00000002;

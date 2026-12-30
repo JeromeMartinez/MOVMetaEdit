@@ -198,8 +198,13 @@ def timecode(id=3, offset=0, description=None, **kwargs):
 
 # Files
 
-def moov(*atoms, large=False):
-    return atom(b"moov", full_atom(b"mvhd", bytes(96)), *atoms, large=large)
+def mvhd(next_id=0, version=0):
+    return full_atom(b"mvhd", bytes(92 if version == 0 else 104), struct.pack(">I", next_id),
+                     version=version)
+
+
+def moov(*atoms, large=False, header=mvhd()):
+    return atom(b"moov", header, *atoms, large=large)
 
 
 FTYP = atom(b"ftyp", b"qt  ", bytes(4), b"qt  ")
@@ -1074,11 +1079,27 @@ class Timecode(TestCase):
         row, = self.check(
             FTYP + MDAT + moov(video(**kwargs), audio()), ["--timecode", timecode],
             FTYP + atom(b"mdat", MEDIA, struct.pack(">I", number)) + moov(
-                video(tail=[tref(3)], **kwargs), audio(), track))
+                video(tail=[tref(3)], **kwargs), audio(), track, header=mvhd(4)))
         self.assertEqual((row["TimeCode"], row["TimeCode M"]), (timecode, "Y"))
 
     def test_create(self):
         self.check_created("01:00:00:00", 90000, self.created())
+
+    def test_id_of_created_track(self):
+        # Was the count of tracks + 1, so maybe the ID of another track, and mvhd was not updated
+        last = 0xFFFFFFFF
+        for ids, next_id, version, new_id, new_next_id in (
+                ((1, 3), 4, 0, 4, 5), ((3, 1), 0, 1, 4, 5), ((2, 7), 20, 0, 20, 21),
+                ((1, 2), 2, 0, 3, 4), ((1, last), last, 0, 2, last), ((1, 2), last, 1, 3, last),
+                ((1, last - 1), 0, 0, 2, last)):
+            with self.subTest(ids=ids, next_id=next_id):
+                self.check(
+                    FTYP + MDAT + moov(video(id=ids[0]), audio(id=ids[1]),
+                                       header=mvhd(next_id, version)),
+                    ["--timecode", "01:00:00:00"],
+                    FTYP + atom(b"mdat", MEDIA, struct.pack(">I", 90000)) + moov(
+                        video(id=ids[0], tail=[tref(new_id)]), audio(id=ids[1]),
+                        self.created(new_id), header=mvhd(new_next_id, version)))
 
     def test_create_with_other_time_scale(self):
         # Duration in the edit list was in the time scale of the media, and frame duration was 1000
@@ -1140,7 +1161,8 @@ class Timecode(TestCase):
         # Was found only if the ID is the position of the track
         for tracks in ((video(id=10, tail=[tref(12)]), audio(id=11), self.track(12)),
                        (self.track(3), video(id=1, tail=[tref(3)]), audio(id=2)),
-                       (timecode(2), self.track(1), video(id=3, tail=[tref(1)]))):
+                       (timecode(2), self.track(1), video(id=3, tail=[tref(1)])),
+                       (video(tail=[tref(0xFFFFFFFF)]), self.track(0xFFFFFFFF))):
             self.check_timecode("01:02:03:04", (0, *tracks), (3723 * FRAME_RATE + 4, *tracks))
         self.write(mdat_first(video(), audio()))
         for args in ("--timecode", "01:02:03:04"), ():

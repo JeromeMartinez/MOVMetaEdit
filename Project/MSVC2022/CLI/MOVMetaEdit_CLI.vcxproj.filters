@@ -63,6 +63,9 @@
     <ClCompile Include="..\..\..\Source\Common\mp4\mp4_moov.cpp">
       <Filter>Source Files\Common\mp4</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\..\Source\Common\mp4\mp4_moov_mvhd.cpp">
+      <Filter>Source Files\Common\mp4</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\..\Source\Common\mp4\mp4_moov_meta.cpp">
       <Filter>Source Files\Common\mp4</Filter>
     </ClCompile>

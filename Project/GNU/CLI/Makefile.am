@@ -8,6 +8,7 @@ movmetaedit_SOURCES = \
     ../../../Source/Common/mp4/mp4_mdat.cpp \
     ../../../Source/Common/mp4/mp4_free.cpp \
     ../../../Source/Common/mp4/mp4_moov.cpp \
+    ../../../Source/Common/mp4/mp4_moov_mvhd.cpp \
     ../../../Source/Common/mp4/mp4_moov_trak.cpp \
     ../../../Source/Common/mp4/mp4_moov_trak_tapt.cpp \
     ../../../Source/Common/mp4/mp4_moov_trak_tapt_xxxx.cpp \

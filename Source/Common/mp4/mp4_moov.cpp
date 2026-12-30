@@ -21,6 +21,7 @@ void mp4_moov::Read_Internal ()
     Global->moov.push_back(moov);
 
     SUBS_BEGIN();
+        SUB_ELEMENT(moov_mvhd);
         SUB_ELEMENT(moov_trak);
         SUB_ELEMENT(moov_meta);
     SUBS_END();

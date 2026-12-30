@@ -39,6 +39,7 @@ namespace Elements
 
     const uint32_t mdat = 0x6D646174;
     const uint32_t moov = 0x6D6F6F76;
+    const uint32_t moov_mvhd = 0x6D766864;
     const uint32_t moov_trak = 0x7472616B;
     const uint32_t moov_trak_tapt = 0x74617074;
     const uint32_t moov_trak_tapt_clef = 0x636C6566;
@@ -141,6 +142,7 @@ protected: \
 CHUNK_W(1, mdat);
 CHUNK_W(1, free);
 CHUNK_I(1, moov);
+CHUNK_W(2, moov_mvhd);
 CHUNK_I(2, moov_trak);
 CHUNK_I(3, moov_trak_tapt);
 CHUNK_W(4, moov_trak_tapt_clef);

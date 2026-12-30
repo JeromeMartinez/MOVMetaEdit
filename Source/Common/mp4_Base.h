@@ -769,6 +769,7 @@ public:
         stringstream        Trace;
         block_mdat         *mdat;
         vector<block_moov*> moov;
+        int32u              moov_mvhd_NextTrackID; // 0 if not known
         vector<block_moov_trak*> moov_trak;
         map<size_t, block_moov_trak_tapt_xxxx*> moov_trak_tapt_clef;
         bool                                    moov_trak_tapt_clef_Modified; // For FirstVideoIndex
@@ -889,6 +890,7 @@ public:
             moov_meta_keys_Modified=false;
             moov_meta_keys_AlreadyPresent=0;
             moov_meta_ilst_AlreadyPresent=0;
+            moov_mvhd_NextTrackID=0;
             moov_trak_FirstVideoIndex=(size_t)-1;
             TimeCode_Track_Delete=false;
             NewChunksAtTheEnd=false;

@@ -25,6 +25,7 @@
     <ClCompile Include="..\..\..\Source\Common\mp4\mp4_mdat.cpp" />
     <ClCompile Include="..\..\..\Source\Common\mp4\mp4_free.cpp" />
     <ClCompile Include="..\..\..\Source\Common\mp4\mp4_moov.cpp" />
+    <ClCompile Include="..\..\..\Source\Common\mp4\mp4_moov_mvhd.cpp" />
     <ClCompile Include="..\..\..\Source\Common\mp4\mp4_moov_meta.cpp" />
     <ClCompile Include="..\..\..\Source\Common\mp4\mp4_moov_meta_hdlr.cpp" />
     <ClCompile Include="..\..\..\Source\Common\mp4\mp4_moov_meta_ilst.cpp" />
