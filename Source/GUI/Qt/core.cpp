@@ -22,6 +22,9 @@ Core::Core()
 //---------------------------------------------------------------------------
 void Core::Dummy_Handler(const QString &FileName)
 {
+    // Already opened, keep modifications
+    if(Files.contains(FileName))
+        return;
 
     File Current;
     MetaDataList MetaData;
