@@ -1066,12 +1066,24 @@ class Audio(TestCase):
                 (["--channels", "0=Delete"], ((), [chan(0, 1, 2)]), ["Y", ""]),
                 (["--channels", "1=C"], ([chan(STEREO)], [chan(0, 3)]), ["", "Y"]),
                 (["--channels-layout", "1=Mono"], ([chan(STEREO)], [chan(MONO)]), ["", "Y"]),
+                # The layout was kept, contrary to the help
+                (["--channels", "0=L+R"], ([chan(0, 1, 2)], [chan(0, 1, 2)]), ["Y", ""]),
+                (["--channels", "L+R,C", "--channels-layout", "0=Mono"],
+                 ([chan(MONO)], [chan(0, 3)]), ["Y", "Y"]),
+                # The labels were deleted, contrary to the help
+                (["--channels-layout", "1=UseChannelDescriptions"],
+                 ([chan(STEREO)], [chan(0, 1, 2)]), ["", "Y"]),
                 (["--channels-delete", "--channels-layout", "Mono"],
                  ([chan(MONO)], [chan(0, 1, 2)]), ["Y", ""])):
             with self.subTest(args):
-                row, = self.check(before, args, self.content((0, tracks[0]), (0, tracks[1])))
+                after = self.content((0, tracks[0]), (0, tracks[1]))
+                row, = self.check(before, args, after)
                 # Was N in case of deletion
                 self.assertEqual([row["Channels M"], row["Tracks"][0][3]], modified)
+                # Displayed values were not always the written ones
+                displayed = row["Channels"], row["Tracks"][0][2]
+                row, = self.check_unchanged(after)
+                self.assertEqual((row["Channels"], row["Tracks"][0][2]), displayed)
 
     def test_sound_descriptions(self):
         wave = atom(b"wave", bytes(12))
