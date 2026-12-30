@@ -464,11 +464,13 @@ int main(int argc, char* argv[])
             }
 
             tmcd_New=argv[argp+1];
+            tmcd_Delete=false;
             argp++;
         }
         else if ((Ztring(argv[argp]) == __T("-timecode-delete")
                || Ztring(argv[argp]) == __T("--timecode-delete")))
         {
+            tmcd_New.clear();
             tmcd_Delete=true;
         }
         else if ((Ztring(argv[argp]) == __T("-channels")

@@ -1274,6 +1274,10 @@ class Timecode(TestCase):
             self.assertEqual((row["TimeCode"], row["TimeCode M"]), ("", "Y"))
         self.check(mdat_first(video(tail=[tref(3)]), timecode(3)), args[:1], mdat_first(video()))
         self.check_unchanged(mdat_first(video(), audio()), *args[:1])
+        # Was ignored if there is also a value, now the last option is used
+        self.check(self.content(0), ["--timecode", "01:00:00:00", args[0]],
+                   self.content(0, video(), audio()))
+        self.check(self.content(0), [args[0], "--timecode", "01:00:00:00"], self.content(90000))
 
     def test_not_existing_timecode(self):
         # Drop frame was accepted with any frame rate, and the skipped frames were accepted
