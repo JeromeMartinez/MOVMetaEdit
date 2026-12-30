@@ -641,6 +641,21 @@ class Fields(TestCase):
                          ("400.0000", "Y"))
         self.check(content(1000, 400), ["--clli-delete"], content())
 
+    def test_mastering_display_and_light_levels_deletion(self):
+        # Only the first deletion was done, and none if there is a new light level
+        display = mdcv(PRIMARIES, (1000, 0))
+
+        def content(*extensions):
+            return mdat_first(video(*extensions))
+        for args, expected in (
+                (["--mdcv-delete", "--clli-delete"], []),
+                (["--mdcv-delete"], [clli(1000, 400)]), (["--clli-delete"], [display]),
+                (["--mdcv-delete", "--maximum-frame-average-light-level", "5"], [clli(1000, 5)]),
+                (["--clli-delete", "--maximum-frame-average-light-level", "5"],
+                 [display, clli(1000, 5)])):
+            with self.subTest(args):
+                self.check(content(display, clli(1000, 400)), args, content(*expected))
+
     def test_apertures(self):
         def content(**sizes):
             return mdat_first(video(tail=[tapt(**sizes)] if sizes else []), audio())

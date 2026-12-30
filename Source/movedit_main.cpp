@@ -1104,9 +1104,9 @@ int main(int argc, char* argv[])
                         ToReturn=ReturnValue_ERROR;
                     }
                 }
-                else if (mdcv_Delete)
+                if (mdcv_Delete)
                     H->Remove("mdcv");
-                else if (clli_Delete)
+                if (clli_Delete)
                     H->Remove("clli");
                 if (!wscale_New.empty())
                 {
