@@ -1966,6 +1966,12 @@ bool mp4_Handler::Set_Internal(const string &Field, const string &Value, bool Si
     vector<double> Numbers;
     if (Field=="com.universaladid.idregistry" || Field == "com.universaladid.idvalue")
     {
+        if (Chunks->Global->moov_meta_IsOther && !Chunks->Global->moov_meta_hdlr)
+        {
+            PerFile_Error << "Cannot set " << Field << "; there is already a meta box having another kind of metadata";
+            return false;
+        }
+
             if (Simulate)
                 return true;
 

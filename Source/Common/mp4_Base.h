@@ -834,6 +834,7 @@ public:
         bool                                    moov_trak_edts_elst_Modified;
         map<size_t, block_moov_trak_tkhd*> moov_trak_tkhd;
         bool                               moov_trak_tkhd_Modified; // For FirstVideoIndex
+        bool                  moov_meta_IsOther; // There is a meta atom having another kind of metadata
         block_moov_meta_hdlr* moov_meta_hdlr;
         bool                  moov_meta_hdlr_Modified;
         block_moov_meta_ilst* moov_meta_ilst;
@@ -887,6 +888,7 @@ public:
             moov_trak_mdia_minf_stbl_stsd_Modified=false;
             moov_trak_mdia_minf_stbl_stsd_tmcd_Modified=false;
             moov_trak_tkhd_Modified=false;
+            moov_meta_IsOther=false;
             moov_meta_hdlr=NULL;
             moov_meta_hdlr_Modified=false;
             moov_meta_ilst=NULL;

@@ -791,10 +791,9 @@ int main(int argc, char* argv[])
             }
             if (OK)
             {
-                H->Set("com.universaladid.idregistry", AdID_Content_Temp.GetRegistry().c_str());
-                H->Set("com.universaladid.idvalue", AdID_Content_Temp.Get().c_str());
-
-                if (!simulate)
+                if (H->Set("com.universaladid.idregistry", AdID_Content_Temp.GetRegistry().c_str())
+                 && H->Set("com.universaladid.idvalue", AdID_Content_Temp.Get().c_str())
+                 && !simulate)
                     H->Save();
 
                 if (!H->PerFile_Error.str().empty())

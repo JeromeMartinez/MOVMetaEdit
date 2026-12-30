@@ -15,6 +15,23 @@
 //---------------------------------------------------------------------------
 void mp4_moov_meta::Read_Internal ()
 {
+    //ISO format has version and flags before the first atom, QuickTime format has not
+    int8u Begin[24]={0};
+    Global->In.Read(Begin, Chunk.Content.Size<sizeof(Begin)?(size_t)Chunk.Content.Size:sizeof(Begin));
+    if (CC4(Begin+4)!=Elements::moov_meta_hdlr && CC4(Begin+8)==Elements::moov_meta_hdlr)
+        Chunk.Content.Before_Subs_Content_Size=4;
+
+    //Other kinds of metadata are kept as they are
+    const int8u* hdlr=Begin+Chunk.Content.Before_Subs_Content_Size;
+    if (CC4(hdlr+4)==Elements::moov_meta_hdlr && CC4(hdlr+16)!=0x6D647461) //mdta
+    {
+        Chunk.Content.Before_Subs_Content_Size=0;
+        Chunk.Content.IsIgnored=true;
+        Global->moov_meta_IsOther=true;
+        return;
+    }
+
+    Global->In.GoTo(Chunk.File_In_Position+Chunk.Header.Size+Chunk.Content.Before_Subs_Content_Size);
     SUBS_BEGIN();
         SUB_ELEMENT(moov_meta_hdlr);
         SUB_ELEMENT(moov_meta_keys);

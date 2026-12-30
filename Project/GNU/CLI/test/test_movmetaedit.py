@@ -1342,7 +1342,7 @@ class Timecode(TestCase):
 class AdId(TestCase):
     """Universal Ad ID"""
 
-    def content(self, *items):
+    def content(self, *items, begin=b""):
         """moov meta with the items: (key, value)"""
         if not items:
             return mdat_first(video(), audio())
@@ -1351,7 +1351,7 @@ class AdId(TestCase):
                                                   value.encode()))
                   for i, (key, value) in enumerate(items, 1)]
         return mdat_first(video(), audio(), atom(
-            b"meta", full_atom(b"hdlr", bytes(4), b"mdta", bytes(12)),
+            b"meta", begin, full_atom(b"hdlr", bytes(4), b"mdta", bytes(12)),
             full_atom(b"keys", struct.pack(">I", len(keys)), *keys), atom(b"ilst", *values)))
 
     def adid(self, registry, value):
@@ -1403,6 +1403,30 @@ class AdId(TestCase):
                     full_atom(b"keys", bytes(4)), atom(b"ilst"))
         self.check_adid(mdat_first(video(), audio(), meta), ["--adid", "ABCD1234000H"],
                         self.content(*self.adid("ad-id.org", "ABCD1234000H")))
+
+    def test_iso_format(self):
+        # Was refused, meta has version and flags
+        args = "--adid", "ABCD1234000H"
+        for other in (), (("com.example.key", "other"),):
+            before = self.content(*other, *self.adid("old", "old value"), begin=bytes(4))
+            row, = self.check_unchanged(before)
+            self.assertEqual(row["OK?"], "Yes")
+            self.check_adid(before, args, self.content(
+                *other, *self.adid("ad-id.org", "ABCD1234000H"), begin=bytes(4)))
+        self.check_adid(self.content(*other, begin=bytes(4)), args, self.content(
+            *other, *self.adid("ad-id.org", "ABCD1234000H"), begin=bytes(4)))
+
+    def test_other_metadata(self):
+        # Was refused even if the metadata is not modified
+        for begin, kind in ((bytes(4), b"ID32"), (bytes(4), b"mdir"), (b"", b"mdir")):
+            def content(*extensions):
+                return mdat_first(video(*extensions), atom(
+                    b"meta", begin, full_atom(b"hdlr", bytes(4), kind, bytes(13)),
+                    atom(b"ilst", atom(b"\xa9nam", atom(b"data", bytes(8), b"Title")))))
+            with self.subTest(begin=begin, kind=kind):
+                self.check(content(), ["-p", "9:10"], content(pasp(9, 10)))
+                self.check_adid(content(), ["--adid", "ABCD1234000H"], content(), ERROR)
+                self.assertEqual(self.result()[0], "No")
 
 
 class Layout(TestCase):
