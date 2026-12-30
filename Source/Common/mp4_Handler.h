@@ -108,6 +108,7 @@ private:
 //***************************************************************************
 
 bool mp4_Numbers (const string &Field, const string &Value, vector<double> &Numbers);
+int64u mp4_TimeCode_FrameNumber (const string &Value, int32u FramesPerSecond, bool &IsDropFrame);
 
 string mp4_chan_ChannelDescription (uint32_t ChannelLabel);
 bool mp4_chan_ChannelCodes (string ChannelLabels, vector<uint32_t> &Codes, bool& Ignore, bool& Delete);

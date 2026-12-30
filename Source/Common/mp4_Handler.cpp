@@ -774,6 +774,48 @@ bool mp4_Numbers (const string &Field, const string &Value, vector<double> &Numb
 }
 
 //---------------------------------------------------------------------------
+// Frame numbers skipped at each minute not multiple of 10 with drop frame, 0 if drop frame is not possible with this frame rate
+int32u mp4_TimeCode_Dropped (int32u FramesPerSecond)
+{
+    return FramesPerSecond%30?0:FramesPerSecond/15; // 2 for 29.97 fps, 4 for 59.94 fps
+}
+
+//---------------------------------------------------------------------------
+// Frame number of a timecode (HH:MM:SS:FF, last separator is ';' or '.' for drop frame), (int64u)-1 if there is no such timecode
+// Only the format is checked if the frame rate is not known (0)
+int64u mp4_TimeCode_FrameNumber (const string &Value, int32u FramesPerSecond, bool &IsDropFrame)
+{
+    unsigned int Hours, Minutes, Seconds, Frames;
+    char Separator;
+    int Size=0;
+    if (Value.find_first_not_of("0123456789:;.")!=string::npos
+     || sscanf(Value.c_str(), "%2u:%2u:%2u%c%2u%n", &Hours, &Minutes, &Seconds, &Separator, &Frames, &Size)!=5
+     || (size_t)Size!=Value.size()
+     || (Separator>='0' && Separator<='9')
+     || Minutes>=60
+     || Seconds>=60)
+        return (int64u)-1;
+
+    IsDropFrame=Separator!=':';
+    if (!FramesPerSecond)
+        return 0;
+    if (Frames>=FramesPerSecond)
+        return (int64u)-1;
+
+    Minutes+=Hours*60;
+    int64u FrameNumber=((int64u)Minutes*60+Seconds)*FramesPerSecond+Frames;
+    if (IsDropFrame)
+    {
+        int32u Dropped=mp4_TimeCode_Dropped(FramesPerSecond);
+        if (!Dropped || (Minutes%10 && !Seconds && Frames<Dropped))
+            return (int64u)-1;
+        FrameNumber-=(int64u)Dropped*(Minutes-Minutes/10);
+    }
+
+    return FrameNumber;
+}
+
+//---------------------------------------------------------------------------
 int64u stts_SamplesFromDuration(const vector<mp4_Base::global::block_moov_trak_mdia_minf_stbl_stts::entry>& SttsEntries, int64u Duration)
 {
     int64u RemainingTime=Duration;
@@ -1704,7 +1746,7 @@ string mp4_Handler::Get(const string &Field)
             if (IsDropFrame)
             {
                 // SMPTE drop-frame decode
-                int32u DroppedPerMinute=FramesPerSecond/15;
+                int32u DroppedPerMinute=mp4_TimeCode_Dropped(FramesPerSecond);
                 int32u FramesPerNonDropTenMin=(int32u)FramesPerSecond*600-9*DroppedPerMinute;
                 int32u D=FrameCount/FramesPerNonDropTenMin;
                 int32u M_rem=FrameCount%FramesPerNonDropTenMin;
@@ -2384,69 +2426,21 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
             return false;
         }
 
-        uint8_t Hours=0, Minutes=0, Seconds=0, Frames=0;
-        bool IsDropFrame=false;
-        char Sep1, Sep2, Sep3;
-        int Parsed = sscanf(Value.c_str(), "%hhu%c%hhu%c%hhu%c%hhu", &Hours, &Sep1, &Minutes, &Sep2, &Seconds, &Sep3, &Frames);
-        
-        if (Parsed != 7)
-        {
-            PerFile_Error << "Cannot set tmcd; invalid timecode format";
-            return false;
-        }
-
-        // First two separators must be ':'
-        if (Sep1 != ':' || Sep2 != ':')
-        {
-            PerFile_Error << "Cannot set tmcd; invalid timecode format";
-            return false;
-        }
-
-        // Third separator can be ':', ';', or '.'
-        // ';' and '.' indicate drop frame
-        if (Sep3 != ':' && Sep3 != ';' && Sep3 != '.')
-        {
-            PerFile_Error << "Cannot set tmcd; invalid timecode format";
-            return false;
-        }
-
-        IsDropFrame = (Sep3 == ';' || Sep3 == '.');
-
-        // Basic validation of ranges
-        if (Minutes >= 60 || Seconds >= 60 || Frames >= 100)
-        {
-            PerFile_Error << "Cannot set tmcd; invalid timecode format";
-            return false;
-        }
-
-
         int32u VideoTimeScale=Chunks->Global->moov_trak_mdia_mdhd[Chunks->Global->moov_trak_FirstVideoIndex]->TimeScale;
         const vector<mp4_Base::global::block_moov_trak_mdia_minf_stbl_stts::entry>& SttsEntries=Chunks->Global->moov_trak_mdia_minf_stbl_stts[Chunks->Global->moov_trak_FirstVideoIndex]->Entries;
 
         int32u FramesPerSecond=tmcd_FramesPerSecond(Chunks->Global, TimeCodeTrack_Index);
-        if (!FramesPerSecond || Frames>=FramesPerSecond)
+        if (!FramesPerSecond || FramesPerSecond>0xFF)
         {
-            PerFile_Error << "Cannot set tmcd; internal error";
+            PerFile_Error << "Cannot set tmcd; frame rate of the video track is not supported";
             return false;
         }
 
-        int64u TotalMinutes=(int64u)Hours*60+Minutes;
-        int64u TimeCodeFrameNumber=((int64u)Hours*3600+Minutes*60+Seconds)*FramesPerSecond+Frames;
-        if (IsDropFrame)
+        bool IsDropFrame=false;
+        int64u TimeCodeFrameNumber=mp4_TimeCode_FrameNumber(Value, FramesPerSecond, IsDropFrame);
+        if (TimeCodeFrameNumber==(int64u)-1)
         {
-            int64u DroppedPerMinute=FramesPerSecond/15; // 2 for 30 fps, 4 for 60 fps
-            if (!DroppedPerMinute)
-            {
-                PerFile_Error << "Cannot set tmcd; internal error";
-                return false;
-            }
-
-            TimeCodeFrameNumber-=DroppedPerMinute*(TotalMinutes-TotalMinutes/10);
-        }
-
-        if (TimeCodeFrameNumber>0xFFFFFFFF)
-        {
-            PerFile_Error << "Cannot set tmcd; internal error";
+            PerFile_Error << "Cannot set tmcd; timecode " << Value << " does not exist at " << FramesPerSecond << " frames per second";
             return false;
         }
 

@@ -427,6 +427,8 @@ class CommandLine(TestCase):
                 ("--luminance", "429496.8,1", "1,-1", "1,1,"),
                 ("--maximum-content-light-level", "65536", "-1", "1x"),
                 ("--maximum-frame-average-light-level", "65536", "-1", "1x"),
+                ("--timecode", "256:00:00:00", "100:00:00:00", "-1:00:00:00", "01:00:00:00x",
+                 "01:00:00:001", "01:00:00000", "01:00:60:00"),
                 ("--from-id", "-1", "7x")):
             for value in values:
                 with self.subTest(option=option, value=value):
@@ -1059,9 +1061,25 @@ class Timecode(TestCase):
             self.assertEqual(self.run_cli(*args), OK, self.output)
             self.assertEqual(self.rows()[0]["TimeCode"], "01:02:03:04")
 
-    def test_invalid_frame_number(self):
-        row, = self.check_unchanged(self.content(0), "--timecode", "01:00:00:25", code=ERROR)
-        self.assertEqual(row["TimeCode M"], "N")
+    def test_not_existing_timecode(self):
+        # Drop frame was accepted with any frame rate, and the skipped frames were accepted
+        for rate, *values in ((25, "01:00:00:25", "01:00:00;00"), (24, "00:01:00.02"),
+                              (30, "00:01:00;00", "01:59:00;01", "00:00:00:30"),
+                              (60, "00:01:00;03", "00:00:00;60")):
+            tracks = video(tail=[tref(3)]), audio(), self.track(frames=rate)
+            for value in values:
+                with self.subTest(rate=rate, value=value):
+                    row, = self.check_unchanged(self.content(0, *tracks), "--timecode", value,
+                                                code=ERROR)
+                    self.assertEqual(row["TimeCode M"], "N")
+        for rate, value, number in ((30, "00:01:00;02", 1800), (30, "00:10:00;00", 17982),
+                                    (30, "23:59:59.29", 2589407), (60, "01:00:00;00", 215784),
+                                    (30, "00:01:00:00", 1800), (25, "99:59:59:24", 8999999)):
+            with self.subTest(rate=rate, value=value):
+                track = self.track(frames=rate, flags=int(value[8] != ":"))
+                self.check(self.content(0, video(tail=[tref(3)]), self.track(frames=rate)),
+                           ["--timecode", value],
+                           self.content(number, video(tail=[tref(3)]), track))
 
 
 class AdId(TestCase):

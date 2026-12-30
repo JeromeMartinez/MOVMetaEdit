@@ -456,34 +456,10 @@ int main(int argc, char* argv[])
                 return ReturnValue_ERROR;
             }
 
-            uint8_t Hours=0, Minutes=0, Seconds=0, Frames=0;
-            char Sep1, Sep2, Sep3;
-            int Parsed = sscanf(argv[argp+1], "%hhu%c%hhu%c%hhu%c%hhu", &Hours, &Sep1, &Minutes, &Sep2, &Seconds, &Sep3, &Frames);
-
-            if (Parsed != 7)
+            bool IsDropFrame;
+            if (mp4_TimeCode_FrameNumber(argv[argp+1], 0, IsDropFrame)==(int64u)-1)
             {
-                cout << "Timecode format is incorrect, must be HH:MM:SS[:;.]FF format" << endl;
-                return ReturnValue_ERROR;
-            }
-
-            // First two separators must be ':'
-            if (Sep1 != ':' || Sep2 != ':')
-            {
-                cout << "Timecode format is incorrect, first two separators must be ':'" << endl;
-                return ReturnValue_ERROR;
-            }
-
-            // Third separator can be ':', ';', or '.'
-            if (Sep3 != ':' && Sep3 != ';' && Sep3 != '.')
-            {
-                cout << "Timecode format is incorrect, third separator must be ':', ';', or '.'" << endl;
-                return ReturnValue_ERROR;
-            }
-
-            // Basic validation of ranges
-            if (Minutes >= 60 || Seconds >= 60 || Frames >= 100)
-            {
-                cout << "Timecode format is incorrect, minutes, seconds, or frames out of range" << endl;
+                cout << "Can not understand timecode value " << argv[argp+1] << ", it must be in HH:MM:SS[:;.]FF format" << endl;
                 return ReturnValue_ERROR;
             }
 
