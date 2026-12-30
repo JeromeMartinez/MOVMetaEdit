@@ -10,6 +10,7 @@
 #include <QtTest>
 #include <QtEndian>
 #include <QAbstractButton>
+#include <QDesktopServices>
 #include <QMessageBox>
 
 #include "core.h"
@@ -18,6 +19,7 @@
 #include "techtablewidget.h"
 #include "channeldialog.h"
 #include "chantablewidget.h"
+#include "helpdialog.h"
 #include "ThirdParty/json/json.hpp"
 
 using namespace nlohmann;
@@ -1185,6 +1187,33 @@ private slots:
             QVERIFY(Is_Open);
             QVERIFY(Window.findChildren<QDialog*>().isEmpty()); // Released
         }
+    }
+
+    //---------------------------------------------------------------------------
+    // Links between the pages of the help change the tab, others are opened by the system
+    void Open_Url(const QUrl& Url)
+    {
+        Messages.append(Url.toString());
+    }
+
+    void Help_Links()
+    {
+        Messages.clear();
+        QDesktopServices::setUrlHandler("qrc", this, "Open_Url");
+        QDesktopServices::setUrlHandler("https", this, "Open_Url");
+        HelpDialog Help;
+        QTabWidget* Tab = Help.findChild<QTabWidget*>("Tab_Widget");
+        const char* const Links[] = { "qrc:/Documentation/Technical.html", "qrc:/Documentation/UniversalAdID.html", "qrc:/Documentation/index.html", "https://mediaarea.net" };
+        QStringList Tabs;
+        for (int Pos = 0; Pos < 4; Pos++)
+        {
+            QVERIFY(QMetaObject::invokeMethod(&Help, "on_Text1_anchorClicked", Q_ARG(QUrl, QUrl(Links[Pos]))));
+            Tabs.append(Tab->tabText(Tab->currentIndex()));
+        }
+        QDesktopServices::unsetUrlHandler("qrc");
+        QDesktopServices::unsetUrlHandler("https");
+        QCOMPARE(Tabs, QStringList() << "Technical Metadata" << "Universal Ad ID" << "Main" << "Main");
+        QCOMPARE(Messages, QStringList(Links[3]));
     }
 
     //---------------------------------------------------------------------------

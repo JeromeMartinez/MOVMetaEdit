@@ -178,7 +178,7 @@ QString mp4_colr_Transfer(QString Transfer)
     else if (Transfer=="16")
         return Transfer + " - PQ";
     else if (Transfer=="17")
-        return Transfer + " - SMTPE 428M";
+        return Transfer + " - SMPTE 428M";
     else if (Transfer=="18")
         return Transfer + " - HLG";
 
@@ -1557,13 +1557,13 @@ void TechTableWidget::Update_Table()
         colr->setData(Qt::UserRole, It->MetaData.colr);
         colr->setToolTip("Double-click for editing this field, \"primaries,transfer,matrix\" format.");
         QTableWidgetItem* gama = new QTableWidgetItem(It->MetaData.gama);
-        gama->setToolTip("Double-click for editing this field, rean number.");
+        gama->setToolTip("Double-click for editing this field, real number.");
         QTableWidgetItem* clap = new QTableWidgetItem(It->MetaData.clap);
-        clap->setToolTip("Double-click for editing this field, \"with:d,height:d,hOffset:d,vOffset:d\" format.\n(':d' (denominator) are optionnal')");
+        clap->setToolTip("Double-click for editing this field, \"width:d,height:d,hOffset:d,vOffset:d\" format.\n(':d' (denominators) are optional)");
         QTableWidgetItem* dpri = new QTableWidgetItem(It->MetaData.mdcv_primaries);
-        dpri->setToolTip("Double-click for editing this field, \"red x,red y,green x,green y,blue x,blu y,white point x,white point y\" format.");
+        dpri->setToolTip("Double-click for editing this field, \"red x,red y,green x,green y,blue x,blue y,white point x,white point y\" format.");
         QTableWidgetItem* dlum = new QTableWidgetItem(It->MetaData.mdcv_luminance);
-        dlum->setToolTip("Double-click for editing this field, \"min,max\" format.");
+        dlum->setToolTip("Double-click for editing this field, \"max,min\" format.");
         QTableWidgetItem* mcll = new QTableWidgetItem(It->MetaData.clli_maxcll);
         mcll->setToolTip("Double-click for editing this field, real number.");
         QTableWidgetItem* mfal = new QTableWidgetItem(It->MetaData.clli_maxfall);
