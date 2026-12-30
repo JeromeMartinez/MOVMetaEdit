@@ -493,23 +493,24 @@ void ChanTableWidget::Update_Table()
     json PreviousJson = json::parse(Previous.toStdString(), nullptr, false);
     if (!Json.is_discarded())
     {
-        size_t Pos = 0;
-        for (auto &Entry : Json.items())
+        //Items are sorted by text ("10" before "2")
+        for (size_t Pos = 0; Pos < Json.size(); Pos++)
         {
             if(rowCount() == Pos)
                 insertRow(rowCount());
 
-            QString Index;
-            Index=Entry.key().c_str();
+            const string Key = to_string(Pos);
+            const json& Entry = Json[Key];
+            QString Index = QString::fromStdString(Key);
 
-            auto Layout = Entry.value().find("layout");
-            auto Descriptions = Entry.value().find("descriptions");
+            auto Layout = Entry.find("layout");
+            auto Descriptions = Entry.find("descriptions");
             {
                 QString Title;
                 QString UserData;
 
                 bool Layout_Modified = false;
-                if (Layout != Entry.value().end() && Layout->is_string())
+                if (Layout != Entry.end() && Layout->is_string())
                 {
                     Title = QString().fromStdString(Layout->get<string>());
                     UserData = Title;
@@ -517,10 +518,10 @@ void ChanTableWidget::Update_Table()
                     mp4_chan_ChannelLayoutCode(Layout->get<string>(), Code);
                     UserData = QString::number(Code);
 
-                    if (PreviousJson.contains(Entry.key()))
+                    if (PreviousJson.contains(Key))
                     {
-                        auto PrevLayout = PreviousJson[Entry.key()].find("layout");
-                        if (PrevLayout != PreviousJson[Entry.key()].end() &&
+                        auto PrevLayout = PreviousJson[Key].find("layout");
+                        if (PrevLayout != PreviousJson[Key].end() &&
                             PrevLayout->is_string() &&
                             PrevLayout->get<string>() != Layout->get<string>())
                             Layout_Modified=true;
@@ -545,7 +546,7 @@ void ChanTableWidget::Update_Table()
                 QString UserData;
                 bool Descriptions_Modified=false;
 
-                if (Descriptions != Entry.value().end() && Descriptions->is_string() && !Descriptions->get<string>().empty())
+                if (Descriptions != Entry.end() && Descriptions->is_string() && !Descriptions->get<string>().empty())
                 {
                     Title = QString().fromStdString(Descriptions->get<string>());
                     vector<uint32_t> Codes;
@@ -571,16 +572,16 @@ void ChanTableWidget::Update_Table()
                         }
                     }
 
-                    if (PreviousJson.contains(Entry.key()))
+                    if (PreviousJson.contains(Key))
                     {
-                        auto PrevDescriptions = PreviousJson[Entry.key()].find("descriptions");
-                        if (PrevDescriptions != PreviousJson[Entry.key()].end() &&
+                        auto PrevDescriptions = PreviousJson[Key].find("descriptions");
+                        if (PrevDescriptions != PreviousJson[Key].end() &&
                             PrevDescriptions->is_string() &&
                             PrevDescriptions->get<string>() != Descriptions->get<string>())
                             Descriptions_Modified = true;
                     }
                 }
-                else if (Layout != Entry.value().end() && Layout->is_string() && Layout->get<string>() == "UseChannelDescriptions")
+                else if (Layout != Entry.end() && Layout->is_string() && Layout->get<string>() == "UseChannelDescriptions")
                 {
                     Title = "(No description)";
                     UserData = "NODESCRIPTION";
@@ -600,8 +601,6 @@ void ChanTableWidget::Update_Table()
 
                 setItem(Pos, DESC_COLUMN, Value);
             }
-
-            Pos++;
         }
     }
 }

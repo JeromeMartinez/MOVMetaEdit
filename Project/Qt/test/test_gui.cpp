@@ -872,6 +872,30 @@ private slots:
     }
 
     //---------------------------------------------------------------------------
+    // Rows are in the order of the tracks
+    void Channels_Order()
+    {
+        const QString File = Write("test.mov", Movie(12));
+        Core C;
+        C.Open_Files(File);
+        ChannelDialog Dialog(C.Get_MetaData(File)->chan);
+        Dialog.show();
+        ChanTableWidget* Table = Dialog.findChild<ChanTableWidget*>();
+        QCOMPARE(Table->rowCount(), 12);
+        Table->setCurrentCell(10, ChanTableWidget::LAYOUT_COLUMN);
+        Table->editItem(Table->item(10, ChanTableWidget::LAYOUT_COLUMN));
+        QComboBox* List = Table->viewport()->findChild<QComboBox*>();
+        List->setCurrentIndex(List->findText("Mono"));
+        Table->setCurrentIndex(QModelIndex());
+        json Expected;
+        for (int Pos = 0; Pos < 12; Pos++)
+            Expected[std::to_string(Pos)] = json::object();
+        Expected["10"]["layout"] = "Mono";
+        QCOMPARE(Dialog.Data(), QString::fromStdString(Expected.dump()));
+        QCOMPARE(Table->item(10, ChanTableWidget::LAYOUT_COLUMN)->text(), QString("Mono"));
+    }
+
+    //---------------------------------------------------------------------------
     // Editors closed without any modification
     void Channels_Not_Modified()
     {
