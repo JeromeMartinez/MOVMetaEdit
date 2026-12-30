@@ -1024,6 +1024,21 @@ class Timecode(TestCase):
         row, = self.check_unchanged(mdat_first(video(), audio()))
         self.assertEqual(row["TimeCode"], "")
 
+    def test_drop_frame(self):
+        # Most of the frames had 2 (29.97 fps) or 4 (59.94 fps) frames too many
+        for rate, skipped in (30, 2), (60, 4):
+            track = self.track(flags=1, timescale=rate * 1000, duration=1001, frames=rate)
+            tracks = video(tail=[tref(3)]), audio(), track
+            number = 0
+            for minute in range(21):
+                first = skipped if minute % 10 else 0
+                for frame, result in ((first, first), (rate - 1, rate - 1),
+                                      (rate * 60 - 1, rate * 59 + rate - 1)):
+                    row, = self.check_unchanged(self.content(number + frame - first, *tracks))
+                    self.assertEqual(row["TimeCode"], "00:%02d:%02d;%02d" % (
+                        minute, result // rate, result % rate))
+                number += rate * 60 - first
+
     def test_modify(self):
         self.check_timecode("01:02:03:04", (0,), (3723 * FRAME_RATE + 4,))
 

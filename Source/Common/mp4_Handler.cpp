@@ -1713,7 +1713,7 @@ string mp4_Handler::Get(const string &Field)
                 if (M_rem < DroppedPerMinute)
                     M_unit=0;
                 else
-                    M_unit=1+(M_rem-DroppedPerMinute)/FramesPerNonDropMin;
+                    M_unit=(M_rem-DroppedPerMinute)/FramesPerNonDropMin;
                 int32u AdjustedFrame=FrameCount+DroppedPerMinute*(9*D+M_unit);
                 H=AdjustedFrame/(FramesPerSecond*3600);
                 M=(AdjustedFrame/(FramesPerSecond*60))%60;
