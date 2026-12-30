@@ -1074,6 +1074,47 @@ private slots:
             Table_2.Set_Display(Rows[Pos], true);
         }
     }
+
+    //---------------------------------------------------------------------------
+    void Resize_data()
+    {
+        QTest::addColumn<bool>("Technical");
+        QTest::addColumn<QStringList>("Hidden");
+
+        QTest::newRow("technical") << true << QStringList();
+        QTest::newRow("technical, hidden column") << true << (QStringList() << "colr");
+        QTest::newRow("Ad-ID") << false << QStringList();
+    }
+
+    // The proportions set by the user are kept
+    void Resize()
+    {
+        QFETCH(bool, Technical);
+        QFETCH(QStringList, Hidden);
+
+        QSettings().setValue("techtablewidget/hiddencolumns", Hidden);
+        Core C;
+        TechTableWidget Table_1(0);
+        Table_1.Setup(&C);
+        TableWidget Table_2(0);
+        Table_2.Setup(&C);
+        QSettings().remove("techtablewidget/hiddencolumns");
+        QTableWidget& Table = Technical ? (QTableWidget&)Table_1 : (QTableWidget&)Table_2;
+        Table.resize(2000, 500);
+        Table.show();
+        const int Column = Technical ? (int)TechTableWidget::GAMA_COLUMN : (int)REGISTRY_COLUMN;
+        const int Width = Table.columnWidth(0);
+        Table.setColumnWidth(Column, 500);
+        for (int Pos = 0; Pos < 2; Pos++)
+        {
+            Table.resize(3000, 500);
+            QVERIFY2(qAbs(Table.columnWidth(0) - Width * 3 / 2) < 3, qPrintable(QString::number(Table.columnWidth(0))));
+            QVERIFY2(qAbs(Table.columnWidth(Column) - 750) < 3, qPrintable(QString::number(Table.columnWidth(Column))));
+            Table.resize(2000, 500);
+            QVERIFY2(qAbs(Table.columnWidth(0) - Width) < 3, qPrintable(QString::number(Table.columnWidth(0))));
+            QVERIFY2(qAbs(Table.columnWidth(Column) - 500) < 3, qPrintable(QString::number(Table.columnWidth(Column))));
+        }
+    }
 };
 
 //***************************************************************************

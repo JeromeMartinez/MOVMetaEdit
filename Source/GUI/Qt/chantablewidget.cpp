@@ -640,7 +640,7 @@ void ChanTableWidget::resizeEvent(QResizeEvent* Event)
         float t = 1;
         for (int i = 0; i < MAX_COLUMN; i++)
         {
-            ColumnSize_Ratio[i] = ((float)columnWidth(i)) / size().width();
+            ColumnSize_Ratio[i] = ((float)columnWidth(i)) / ColumnSize[MAX_COLUMN]; // Previous total, the event is sent after the resize
             t -= ColumnSize_Ratio[i];
         }
         ColumnSize_Ratio[MAX_COLUMN] = t;
@@ -648,6 +648,7 @@ void ChanTableWidget::resizeEvent(QResizeEvent* Event)
 
     //Update
     qreal Total_New = Event->size().width();
+    ColumnSize[MAX_COLUMN] = Event->size().width();
     for (int i = 0; i < MAX_COLUMN; i++)
     {
         ColumnSize[i] = (int)(Total_New * ColumnSize_Ratio[i]);

@@ -1616,7 +1616,7 @@ void TechTableWidget::ResizeColumns()
 
         if (ColumnSize[i] != columnWidth(i))
             c = true;
-        if (!ColumnSize[i])
+        if (!ColumnSize[i] && !isColumnHidden(i))
             d = true;
     }
 
@@ -1641,7 +1641,7 @@ void TechTableWidget::ResizeColumns()
             if (isColumnHidden(i))
                 continue;
 
-            ColumnSize_Ratio[i] = ((float)columnWidth(i)) / Target;
+            ColumnSize_Ratio[i] = ((float)columnWidth(i)) / ColumnSize[MAX_COLUMN]; // Previous total
             t -= ColumnSize_Ratio[i];
         }
         ColumnSize_Ratio[MAX_COLUMN] = t;
@@ -1649,6 +1649,7 @@ void TechTableWidget::ResizeColumns()
 
     //Update
     qreal Total_New = Target;
+    ColumnSize[MAX_COLUMN] = Target;
     for (int i = 0; i < MAX_COLUMN; i++)
     {
         if (isColumnHidden(i))
