@@ -1074,7 +1074,7 @@ bool mp4_Handler::Save()
     }
 
     // Modify the Position in the mdat chunk
-    if (Chunks->Global->mdat->Position!=(int64u)-1)
+    if (Chunks->Global->mdat && Chunks->Global->mdat->Position_Offset!=(int64u)-1)
     {
         Chunks->Chunk.Content.IsModified=true;
         Chunks->Chunk.Content.Size_IsModified=true;
@@ -1292,6 +1292,17 @@ bool mp4_Handler::Save()
                 }
             }
         }
+    }
+
+    //Write only if modified
+    if (!Chunks->IsModified())
+    {
+        Information<<Chunks->Global->File_Name.To_Local()<<": Nothing to do"<<endl;
+
+        CriticalSectionLocker(Chunks->Global->CS);
+        Chunks->Global->Progress=1;
+
+        return true;
     }
 
     //Opening files

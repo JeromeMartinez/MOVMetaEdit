@@ -13,11 +13,17 @@ The path of the tested binary is in the MOVMETAEDIT environment variable
 
 import os
 import shutil
+import signal
 import struct
 import subprocess
 import sys
 import tempfile
 import unittest
+
+try:
+    import resource
+except ImportError:  # Windows
+    resource = None
 
 BINARY = os.path.abspath(os.environ.get("MOVMETAEDIT", "./movmetaedit"))
 
@@ -266,10 +272,17 @@ class TestCase(unittest.TestCase):
         with open(self.path(name), "rb") as f:
             return f.read()
 
-    def run_cli(self, *args, names=("test.mov",), env=None, cwd=None):
+    def run_cli(self, *args, names=("test.mov",), env=None, cwd=None, limits=None):
+        """limits: dict with resource limits, e.g. RLIMIT_NOFILE: 20"""
+        def set_limits():
+            signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+            for name, value in limits.items():
+                resource.setrlimit(getattr(resource, name), (value, value))
+
         process = subprocess.run([BINARY, *args, *names], cwd=cwd or self.dir, timeout=10,
                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                 env=dict(os.environ, **(env or {})))
+                                 env=dict(os.environ, **(env or {})),
+                                 preexec_fn=set_limits if limits else None)
         self.output = process.stdout.decode("utf-8", "replace")
         return process.returncode
 
@@ -300,7 +313,13 @@ class TestCase(unittest.TestCase):
         return self.rows()
 
     def check_unchanged(self, data, *args, code=OK):
-        return self.check(data, args, data, code)
+        """The file is not modified, not even written"""
+        self.write(data)
+        os.utime(self.path(), (0, 0))
+        self.assertEqual(self.run_cli(*args), code, self.output)
+        self.assertEqual(self.read(), data)
+        self.assertEqual(os.stat(self.path()).st_mtime, 0, "the file is written")
+        return self.rows()
 
 
 def dump(data):
@@ -415,6 +434,18 @@ class Files(TestCase):
         for name in names:
             self.write(mdat_first(video()), name)
         self.assertEqual(self.run_cli("-p", "9:10", names=names), OK, self.output)
+
+    @unittest.skipUnless(resource, "resource limits are not available")
+    def test_many_files(self):
+        names = ["%d.mov" % i for i in range(40)]
+        for name in names:
+            self.write(mdat_first(video()), name)
+        for args in [], ["-p", "9:10"], ["-p", "1:1", "-s"]:
+            with self.subTest(args):
+                self.assertEqual(self.run_cli(*args, names=names, limits={"RLIMIT_NOFILE": 20}),
+                                 OK, self.output)
+        for name in names:
+            self.assertEqual(self.read(name), mdat_first(video(pasp(9, 10))))
 
     @unittest.skipIf(os.name == "nt" or os.geteuid() == 0, "permissions are not checked")
     def test_read_only(self):
@@ -778,6 +809,13 @@ class Layout(TestCase):
             with self.subTest(len(padding)):
                 row, = self.check_unchanged(moov_first(padding, video()), "-p", "9:10", code=ERROR)
                 self.assertEqual((row["OK?"], row["PAR M"]), ("No", "N"))
+
+    def test_display(self):
+        # Was written, with a wrong position of mdat if there is a small free atom
+        for size in range(8, 25):
+            for wide in b"", atom(b"wide"):
+                with self.subTest(size=size, wide=bool(wide)):
+                    self.check_unchanged(moov_first(free(size) + wide, video()))
 
     def test_same_size(self):
         self.check(moov_first(b"", video(pasp(1, 1))), ["-p", "9:10", "-w", "0.9"],
