@@ -376,6 +376,24 @@ private slots:
     }
 
     //---------------------------------------------------------------------------
+    // Modifications are not lost if the file is opened again, else the file is read again
+    void Open_Again()
+    {
+        const QString File = Write("test.mov");
+        Core C;
+        C.Open_Files(File);
+        C.Get_MetaData(File)->clef = "788x576";
+        C.Open_Files(Dir->path());
+        QCOMPARE((int)C.Files_Count(), 1);
+        QCOMPARE(C.Get_MetaData(File)->clef, QString("788x576"));
+        QVERIFY(C.Save_File(File));
+
+        Write("test.mov");
+        C.Open_Files(Dir->path());
+        QCOMPARE(C.Get_MetaData(File)->clef, QString());
+    }
+
+    //---------------------------------------------------------------------------
     void Save_data()
     {
         QTest::addColumn<int>("Column");

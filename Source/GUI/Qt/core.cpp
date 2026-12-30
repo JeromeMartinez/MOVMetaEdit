@@ -108,6 +108,11 @@ FileInfo Core::Read_Data(const QString &FileName, bool CheckFileName)
 //---------------------------------------------------------------------------
 void Core::Add_File(const QString &FileName)
 {
+    //Keeping the modifications not yet saved
+    FileList::iterator It = Files.find(FileName);
+    if (It != Files.end() && It->Modified())
+        return;
+
     //Adding file to the list
     Files.insert(FileName, Read_Data(FileName, true));
 }
