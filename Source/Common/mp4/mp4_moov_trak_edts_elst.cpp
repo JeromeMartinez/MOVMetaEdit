@@ -33,11 +33,16 @@ void mp4_moov_trak_edts_elst::Read_Internal ()
     int32u EntryCount;
     Get_B4(EntryCount);
 
-    Global->moov_trak_edts_elst[Chunk.trak_Index]->NumberOfEntries=EntryCount;
-    Global->moov_trak_edts_elst[Chunk.trak_Index]->Entries.reserve(EntryCount);
-
     if (Global->moov_trak_edts_elst[Chunk.trak_Index]->Version>1)
         throw exception_read_block("Can not parse moov trak edts elst (version not supported)");
+
+    //The count is sometimes wrong, this is not a problem because the edit list of an existing track is not modified
+    int64u EntryCount_Max=(Chunk.Content.Size-8)/(Global->moov_trak_edts_elst[Chunk.trak_Index]->Version==0?12:20);
+    if (EntryCount>EntryCount_Max)
+        EntryCount=(int32u)EntryCount_Max;
+
+    Global->moov_trak_edts_elst[Chunk.trak_Index]->NumberOfEntries=EntryCount;
+    Global->moov_trak_edts_elst[Chunk.trak_Index]->Entries.reserve(EntryCount);
 
     for (int32u Pos=0; Pos<EntryCount; Pos++)
     {

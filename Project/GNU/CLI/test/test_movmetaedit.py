@@ -1565,6 +1565,15 @@ class OtherContent(TestCase):
                     return mdat_first(video(*extensions, references=references))
                 self.check(content(), ["-p", "9:10"], content(pasp(9, 10)))
 
+    def test_count_of_edits(self):
+        for version in 0, 1:
+            for count in 0, 2, 0xFFFFFFFF:
+                with self.subTest(version=version, count=count):
+                    edits = elst((10000, 0, 1), version=version)
+                    edits = edits[:12] + struct.pack(">I", count) + edits[16:]
+                    self.check(mdat_first(video(edits=edits)), ["-p", "9:10"],
+                               mdat_first(video(pasp(9, 10), edits=edits)))
+
     def test_font_of_timecode(self):
         for font in b"", bytes(20), bytes(22) + b"\7Courier", bytes(20) + b"\7Courier" + bytes(3):
             with self.subTest(font):
