@@ -10,6 +10,7 @@
 #include "Common/mp4_Handler.h"
 #include <QMap>
 #include <QPair>
+#include <QSharedPointer>
 #include <QString>
 
 //typedef QPair<QString, QString> MetaDataType;
@@ -42,11 +43,10 @@ struct FileInfo
     bool         Valid;
     MetaDataType Previous;
     MetaDataType MetaData;
-    mp4_Handler* H;
+    QSharedPointer<mp4_Handler> H;
 
     FileInfo()
         : Valid(false)
-        , H(NULL)
     {}
 
     bool Modified()

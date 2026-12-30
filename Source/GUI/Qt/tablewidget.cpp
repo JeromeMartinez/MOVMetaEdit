@@ -232,10 +232,10 @@ void TableWidget::Setup(Core *C)
     horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
 #endif
 
-    ValueDelegate* ValueEditor = new ValueDelegate(NULL, C);
+    ValueDelegate* ValueEditor = new ValueDelegate(this, C);
     connect(ValueEditor, SIGNAL(Value_Changed(int)), this, SLOT(On_Value_Changed(int)));
 
-    RegistryDelegate* RegistryEditor = new RegistryDelegate(NULL, C);
+    RegistryDelegate* RegistryEditor = new RegistryDelegate(this, C);
     connect(RegistryEditor, SIGNAL(Value_Changed(int)), this, SLOT(On_Value_Changed(int)));
 
     setItemDelegateForColumn(REGISTRY_COLUMN, qobject_cast<QAbstractItemDelegate*>(RegistryEditor));

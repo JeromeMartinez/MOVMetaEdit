@@ -27,7 +27,7 @@ FileInfo Core::Read_Data(const QString &FileName, bool CheckFileName)
     FileInfo Current;
 
     //Paring the file
-    Current.H = new mp4_Handler();
+    Current.H = QSharedPointer<mp4_Handler>(new mp4_Handler());
     Current.H->Open(FileName.toLocal8Bit().constData());
     if (Current.H->PerFile_Error.str().empty())
         Current.Valid = true;

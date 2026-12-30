@@ -533,6 +533,71 @@ private slots:
         QVERIFY(C.Save_File(File));
         QCOMPARE(Field(File, "chan"), Dialog.Data());
     }
+
+    //---------------------------------------------------------------------------
+    // Memory is released when the file, the editor or the dialog is closed
+    void Deleted()
+    {
+        const QString File = Write("ABCD1234567.mov");
+        Core C;
+        C.Open_Files(File);
+        QWeakPointer<mp4_Handler> Handler_1 = C.Get_Files()->value(File).H;
+        QVERIFY(C.Save_File(File));
+        QWeakPointer<mp4_Handler> Handler_2 = C.Get_Files()->value(File).H;
+        QVERIFY(Handler_1.isNull() && !Handler_2.isNull());
+
+        QList<QPointer<QObject> > Objects;
+        {
+            TableWidget Table_1(0);
+            Table_1.Setup(&C);
+            Table_1.Update_Table();
+            TechTableWidget Table_2(0);
+            Table_2.Setup(&C);
+            Table_2.Update_Table();
+            ChannelDialog Dialog(C.Get_MetaData(File)->chan);
+            QTableWidget* const Tables[] = { &Table_1, &Table_2, Dialog.findChild<ChanTableWidget*>() };
+            for (int Pos = 0; Pos < 3; Pos++)
+                for (int Column = 0; Column < Tables[Pos]->columnCount(); Column++)
+                {
+                    if (QAbstractItemDelegate* Delegate = Tables[Pos]->itemDelegateForColumn(Column))
+                        Objects.append((QObject*)Delegate);
+                    Tables[Pos]->openPersistentEditor(Tables[Pos]->item(0, Column));
+                }
+            for (int Pos = 0; Pos < 3; Pos++)
+                foreach (QLineEdit* Editor, Tables[Pos]->findChildren<QLineEdit*>())
+                    if (Editor->validator())
+                        Objects.append((QObject*)Editor->validator());
+        }
+        C.Get_Files()->remove(File);
+        QVERIFY(Handler_2.isNull());
+        QCOMPARE(Objects.size(), 2 + 13 + 2 + 21); // Delegates of the 3 tables, validators
+        for (int Pos = 0; Pos < Objects.size(); Pos++)
+            QVERIFY2(!Objects[Pos], Objects[Pos] ? Objects[Pos]->metaObject()->className() : "");
+    }
+
+    //---------------------------------------------------------------------------
+    void Help()
+    {
+        MainWindow Window;
+        const char* const Actions[] = { "Menu_Help_Help", "Menu_Help_About" };
+        for (int Pos = 0; Pos < 2; Pos++)
+        {
+            bool Is_Open = false;
+            QTimer Timer;
+            connect(&Timer, &QTimer::timeout, [&]()
+            {
+                if (QWidget* Dialog = QApplication::activeModalWidget())
+                {
+                    Is_Open = true;
+                    Dialog->close();
+                }
+            });
+            Timer.start(0);
+            Window.findChild<QAction*>(Actions[Pos])->trigger();
+            QVERIFY(Is_Open);
+            QVERIFY(Window.findChildren<QDialog*>().isEmpty()); // Released
+        }
+    }
 };
 
 //***************************************************************************

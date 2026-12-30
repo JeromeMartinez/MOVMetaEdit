@@ -253,6 +253,7 @@ void MainWindow::on_Menu_Help_Help_triggered()
     // Showing Help Dialog
     QPointer<HelpDialog> Help = new HelpDialog(this);
     Help->exec();
+    delete Help;
 }
 
 //---------------------------------------------------------------------------
@@ -261,6 +262,7 @@ void MainWindow::on_Menu_Help_About_triggered()
     // Showing About Dialog
     QPointer<AboutDialog> About = new AboutDialog(this);
     About->exec();
+    delete About;
 }
 
 void MainWindow::on_Menu_File_Close_triggered()

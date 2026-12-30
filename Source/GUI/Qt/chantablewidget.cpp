@@ -175,13 +175,13 @@ QWidget* ChannelDelegate::createEditor(QWidget* Parent,
     {
         Editor=new QComboBox(Parent);
         ((ChannelComboBox*)Editor)->setEditable(true);
-        ((ChannelComboBox*)Editor)->setValidator(new QIntValidator(0, 0xffffffff));
+        ((ChannelComboBox*)Editor)->setValidator(new QIntValidator(0, 0xffffffff, Editor));
     }
     else
     {
         Editor=new ChannelComboBox(Parent);
         ((ChannelComboBox*)Editor)->setEditable(true);
-        ((ChannelComboBox*)Editor)->setValidator(new QIntValidator(0, 0xffffffff));
+        ((ChannelComboBox*)Editor)->setValidator(new QIntValidator(0, 0xffffffff, Editor));
     }
 
     return Editor;

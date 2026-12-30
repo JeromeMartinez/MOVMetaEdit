@@ -405,7 +405,7 @@ QWidget* ApertureDelegate::createEditor(QWidget* Parent,
     Q_UNUSED(Index)
 
     QLineEdit *Editor = new QLineEdit(Parent);
-    Editor->setValidator(new ApertureValidator());
+    Editor->setValidator(new ApertureValidator(Editor));
 
     return Editor;
 }
@@ -457,7 +457,7 @@ QWidget* RatioDelegate::createEditor(QWidget* Parent,
     Q_UNUSED(Index)
 
     QLineEdit *Editor = new QLineEdit(Parent);
-    Editor->setValidator(new RatioValidator());
+    Editor->setValidator(new RatioValidator(Editor));
 
     return Editor;
 }
@@ -508,11 +508,11 @@ QWidget* DoubleDelegate::createEditor(QWidget* Parent,
     Q_UNUSED(Option)
     Q_UNUSED(Index)
 
-    QDoubleValidator* Validator=new QDoubleValidator();
+    QLineEdit *Editor = new QLineEdit(Parent);
+
+    QDoubleValidator* Validator=new QDoubleValidator(Editor);
     Validator->setLocale(QLocale(QLocale::C));
     Validator->setBottom(0.0);
-
-    QLineEdit *Editor = new QLineEdit(Parent);
     Editor->setValidator(Validator);
 
     return Editor;
@@ -999,7 +999,7 @@ QWidget* CleanApertureDelegate::createEditor(QWidget* Parent,
     Q_UNUSED(Index)
 
     QLineEdit *Editor = new QLineEdit(Parent);
-    Editor->setValidator(new CleanApertureValidator());
+    Editor->setValidator(new CleanApertureValidator(Editor));
 
     return Editor;
 }
