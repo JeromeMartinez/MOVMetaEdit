@@ -17,11 +17,18 @@ using namespace ZenLib;
 
 Structure::Structure(File* F_, const Ztring &Name_)
     :
+    F(F_),
+    Name(Name_),
     IsOk(true),
     mdatIsPresent(false),
     moovIsPresent(false),
-    Name(Name_),
-    F(F_)
+    freeIsPresent(false),
+    moovOffsetMax(0),
+    mdatOffset(0),
+    freeOffset(0),
+    freeTotalSize(0),
+    Track(NULL),
+    Video(NULL)
 {
     Root_ = new atom(F, NULL);
 }

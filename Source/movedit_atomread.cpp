@@ -16,6 +16,7 @@ using namespace std;
 using namespace ZenLib;
 
 atom::atom(File* F_, atom* Up_) :
+    F(F_),
     IsOk(true),
     StreamOffset(0),
     HeaderSize(0),
@@ -23,8 +24,7 @@ atom::atom(File* F_, atom* Up_) :
     Code(0),
     DataContent(NULL),
     DataSize(0),
-    Up(Up_),
-    F(F_)
+    Up(Up_)
 {
 }
 
