@@ -293,7 +293,7 @@ void MainWindow::on_Menu_File_Close_triggered()
                 QMessageBox::Yes | QMessageBox::YesToAll | QMessageBox::Cancel);
 
             if(Ret == QMessageBox::Cancel)
-                return;
+                break; //The files already closed must be removed from the tables
             else if(Ret == QMessageBox::YesToAll)
                 Auto = true;
         }

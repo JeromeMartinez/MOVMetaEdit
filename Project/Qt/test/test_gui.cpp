@@ -291,6 +291,7 @@ private:
     void Answer(const QList<QMessageBox::StandardButton>& Buttons)
     {
         Messages.clear();
+        Timer.disconnect();
         connect(&Timer, &QTimer::timeout, [this, Buttons]()
         {
             QMessageBox* Box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
@@ -977,6 +978,33 @@ private slots:
         QVERIFY(!Save->isEnabled());
         QCOMPARE(Field(File_1, "clef"), QString("788x576"));
         QCOMPARE(Field(File_2, "clef"), QString("788x576"));
+    }
+
+    //---------------------------------------------------------------------------
+    // Files closed before the cancelation are not in the tables anymore
+    void Close_Cancel()
+    {
+        const QStringList Files(QStringList() << Write("ABCD0000001.mov") << Write("ABCD0000002.mov") << Write("ABCD0000003.mov"));
+        MainWindow Window;
+        Window.show();
+        Drop(Window, Files);
+        TechTableWidget* Table = Window.findChild<TechTableWidget*>();
+        Table->selectAll();
+        Answer(QList<QMessageBox::StandardButton>() << QMessageBox::Yes << QMessageBox::Cancel);
+        Window.findChild<QAction*>("Menu_File_Close")->trigger();
+        QCOMPARE(Messages.size(), 2);
+        QCOMPARE(Table->rowCount(), 2);
+        QCOMPARE(Names(*Table), Names(*Window.findChild<TableWidget*>()));
+
+        Answer(QList<QMessageBox::StandardButton>() << QMessageBox::Yes << QMessageBox::Cancel);
+        Window.findChild<QAction*>("Menu_File_Close_All")->trigger();
+        QCOMPARE(Messages.size(), 2);
+        QCOMPARE(Table->rowCount(), 2);
+
+        Answer(QList<QMessageBox::StandardButton>() << QMessageBox::YesToAll);
+        Window.findChild<QAction*>("Menu_File_Close_All")->trigger();
+        QCOMPARE(Messages.size(), 1);
+        QCOMPARE(Table->rowCount(), 0);
     }
 };
 
