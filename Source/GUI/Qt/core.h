@@ -93,6 +93,7 @@ public:
 
     FileList* Get_Files() { return &Files; }
 
+    // Modifications are kept if there is an error, the reason is in PerFile_Error of the handler
     bool Save_File(const QString& FileName);
 
 private:

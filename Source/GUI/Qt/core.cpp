@@ -148,131 +148,91 @@ MetaDataType* Core::Get_MetaData(const QString& FileName)
 //---------------------------------------------------------------------------
 bool Core::Save_File(const QString& FileName)
 {
-    if (Files.contains(FileName))
+    FileList::iterator It = Files.find(FileName);
+    if (It == Files.end())
+        return false;
+
+    mp4_Handler* H = It->H.data();
+    const MetaDataType& Old = It->Previous;
+    const MetaDataType& New = It->MetaData;
+
+    //The file may have been modified since it was read, e.g. it is in the list with another name
+    H->Open(FileName.toLocal8Bit().constData());
+    if (!H->PerFile_Error.str().empty())
+        return false;
+
+    //Modified fields
+    bool Ok = true;
+    auto Update = [&](const char* Field, const QString& OldValue, const QString& NewValue)
     {
-        FileInfo &F=Files[FileName];
+        if (NewValue != OldValue)
+            Ok &= NewValue.isEmpty() ? H->Remove(Field) : H->Set(Field, NewValue.toStdString());
+    };
 
-        //The file may have been modified since it was read, e.g. it is in the list with another name
-        F.H->Open(FileName.toLocal8Bit().constData());
-        if (!F.H->PerFile_Error.str().empty())
-            return false;
-
-        if (F.MetaData.AdIDValid && !F.MetaData.AdIDRegistry.isEmpty() && !F.MetaData.AdIDValue.isEmpty() && (F.MetaData.AdIDRegistry != F.Previous.AdIDRegistry || F.MetaData.AdIDValue != F.Previous.AdIDValue))
-        {
-            Ztring Registry, Value;
-            Registry.From_UTF8(F.MetaData.AdIDRegistry.toUtf8().constData());
-            Value.From_UTF8(F.MetaData.AdIDValue.toUtf8().constData());
-            F.H->Set("com.universaladid.idregistry", Registry.To_Local());
-            F.H->Set("com.universaladid.idvalue", Value.To_Local());
-        }
-        if (F.MetaData.clef!=F.Previous.clef)
-        {
-            if (F.MetaData.clef.isEmpty())
-                F.H->Remove("clef");
-            else
-                F.H->Set("clef", F.MetaData.clef.toStdString());
-        }
-        if (F.MetaData.prof!=F.Previous.prof)
-        {
-            if (F.MetaData.prof.isEmpty())
-                F.H->Remove("prof");
-            else
-                F.H->Set("prof", F.MetaData.prof.toStdString());
-        }
-        if (F.MetaData.enof!=F.Previous.enof)
-        {
-            if (F.MetaData.enof.isEmpty())
-                F.H->Remove("enof");
-            else
-                F.H->Set("enof", F.MetaData.enof.toStdString());
-        }
-        if (F.MetaData.pasp!=F.Previous.pasp)
-        {
-            if (F.MetaData.pasp.isEmpty())
-                F.H->Remove("pasp");
-            else
-                F.H->Set("pasp", F.MetaData.pasp.toStdString());
-        }
-        if (F.MetaData.wscl!=F.Previous.wscl)
-        {
-            F.H->Set("wscale", F.MetaData.wscl.toStdString());
-        }
-        if (F.MetaData.fiel!=F.Previous.fiel)
-        {
-            if (F.MetaData.fiel.isEmpty())
-                F.H->Remove("fiel");
-            else
-                F.H->Set("fiel", F.MetaData.fiel.toStdString());
-        }
-        if (F.MetaData.colr!=F.Previous.colr)
-        {
-            if (F.MetaData.colr.isEmpty())
-                F.H->Remove("colr");
-            else
-                F.H->Set("colr", F.MetaData.colr.toStdString());
-        }
-        if (F.MetaData.gama!=F.Previous.gama)
-        {
-            if (F.MetaData.gama.isEmpty())
-                F.H->Remove("gama");
-            else
-                F.H->Set("gama", F.MetaData.gama.toStdString());
-        }
-        if (F.MetaData.clap!=F.Previous.clap)
-        {
-            if (F.MetaData.clap.isEmpty())
-                F.H->Remove("clap");
-            else
-                F.H->Set("clap", F.MetaData.clap.toStdString());
-        }
-        if (F.MetaData.chan!=F.Previous.chan)
-        {
-            if (F.MetaData.chan.isEmpty())
-                F.H->Remove("chan");
-            else
-                F.H->Set("chan", F.MetaData.chan.toStdString());
-        }
-        if (F.MetaData.mdcv_primaries!=F.Previous.mdcv_primaries)
-        {
-            if (F.MetaData.mdcv_primaries.isEmpty() && F.MetaData.mdcv_luminance.isEmpty())
-                F.H->Remove("mdcv");
-            else if (F.MetaData.mdcv_primaries.isEmpty())
-                F.H->Set("display_primaries", "0,0,0,0,0,0,0,0");
-            else
-                F.H->Set("display_primaries", F.MetaData.mdcv_primaries.toStdString());
-        }
-        if (F.MetaData.mdcv_luminance!=F.Previous.mdcv_luminance)
-        {
-            if (F.MetaData.mdcv_primaries.isEmpty() && F.MetaData.mdcv_luminance.isEmpty())
-                F.H->Remove("mdcv");
-            else if (F.MetaData.mdcv_primaries.isEmpty())
-                F.H->Set("luminance", "-1,-1");
-            else
-                F.H->Set("luminance", F.MetaData.mdcv_luminance.toStdString());
-        }
-        if (F.MetaData.clli_maxcll!=F.Previous.clli_maxcll)
-        {
-            if (F.MetaData.clli_maxcll.isEmpty() && F.MetaData.clli_maxfall.isEmpty())
-                F.H->Remove("clli");
-            else if (F.MetaData.clli_maxcll.isEmpty())
-                F.H->Set("maximum_content_light_level", "0");
-            else
-                F.H->Set("maximum_content_light_level", F.MetaData.clli_maxcll.toStdString());
-        }
-        if (F.MetaData.clli_maxfall!=F.Previous.clli_maxfall)
-        {
-            if (F.MetaData.clli_maxfall.isEmpty() && F.MetaData.clli_maxcll.isEmpty())
-                F.H->Remove("clli");
-            else if (F.MetaData.clli_maxfall.isEmpty())
-                F.H->Set("maximum_frame_average_light_level", "0");
-            else
-                F.H->Set("maximum_frame_average_light_level", F.MetaData.clli_maxfall.toStdString());
-        }
-
-        F.H->Save();
-
-        Files.insert(FileName, Read_Data(FileName, false));
+    if (New.AdIDValid && !New.AdIDRegistry.isEmpty() && !New.AdIDValue.isEmpty() && (New.AdIDRegistry != Old.AdIDRegistry || New.AdIDValue != Old.AdIDValue))
+    {
+        Ztring Registry, Value;
+        Registry.From_UTF8(New.AdIDRegistry.toUtf8().constData());
+        Value.From_UTF8(New.AdIDValue.toUtf8().constData());
+        Ok &= H->Set("com.universaladid.idregistry", Registry.To_Local());
+        Ok &= H->Set("com.universaladid.idvalue", Value.To_Local());
     }
+    Update("clef", Old.clef, New.clef);
+    Update("prof", Old.prof, New.prof);
+    Update("enof", Old.enof, New.enof);
+    Update("pasp", Old.pasp, New.pasp);
+    if (New.wscl != Old.wscl) // Can not be removed
+        Ok &= H->Set("wscale", New.wscl.toStdString());
+    Update("fiel", Old.fiel, New.fiel);
+    Update("colr", Old.colr, New.colr);
+    Update("gama", Old.gama, New.gama);
+    Update("clap", Old.clap, New.clap);
+    Update("chan", Old.chan, New.chan);
+    if (New.mdcv_primaries != Old.mdcv_primaries)
+    {
+        if (New.mdcv_primaries.isEmpty() && New.mdcv_luminance.isEmpty())
+            Ok &= H->Remove("mdcv");
+        else if (New.mdcv_primaries.isEmpty())
+            Ok &= H->Set("display_primaries", "0,0,0,0,0,0,0,0");
+        else
+            Ok &= H->Set("display_primaries", New.mdcv_primaries.toStdString());
+    }
+    if (New.mdcv_luminance != Old.mdcv_luminance)
+    {
+        if (New.mdcv_primaries.isEmpty() && New.mdcv_luminance.isEmpty())
+            Ok &= H->Remove("mdcv");
+        else if (New.mdcv_primaries.isEmpty())
+            Ok &= H->Set("luminance", "-1,-1");
+        else
+            Ok &= H->Set("luminance", New.mdcv_luminance.toStdString());
+    }
+    if (New.clli_maxcll != Old.clli_maxcll)
+    {
+        if (New.clli_maxcll.isEmpty() && New.clli_maxfall.isEmpty())
+            Ok &= H->Remove("clli");
+        else if (New.clli_maxcll.isEmpty())
+            Ok &= H->Set("maximum_content_light_level", "0");
+        else
+            Ok &= H->Set("maximum_content_light_level", New.clli_maxcll.toStdString());
+    }
+    if (New.clli_maxfall != Old.clli_maxfall)
+    {
+        if (New.clli_maxfall.isEmpty() && New.clli_maxcll.isEmpty())
+            Ok &= H->Remove("clli");
+        else if (New.clli_maxfall.isEmpty())
+            Ok &= H->Set("maximum_frame_average_light_level", "0");
+        else
+            Ok &= H->Set("maximum_frame_average_light_level", New.clli_maxfall.toStdString());
+    }
+    if (!Ok)
+        return false;
+
+    //The modifications are kept if there is an error
+    H->Save();
+    if (!H->PerFile_Error.str().empty())
+        return false;
+
+    *It = Read_Data(FileName, false);
 
     return true;
 }

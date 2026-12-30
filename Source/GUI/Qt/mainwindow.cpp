@@ -233,18 +233,25 @@ void MainWindow::on_Menu_File_Open_Directory_triggered()
 void MainWindow::on_Menu_File_Save_All_triggered()
 {
     FileList* Files = C->Get_Files();
+    QStringList Errors;
 
     for(FileList::iterator It = Files->begin(); It != Files->end(); It++)
     {
-        if(It->Modified())
-        {
-            It->Valid = false; //Done for not writing again the same file
-            C->Save_File(It.key());
-        }
+        if(It->Modified() && !C->Save_File(It.key()))
+            Errors.append(It.key() + ": " + QString::fromStdString(It->H->PerFile_Error.str()).trimmed());
     }
 
     Ui->Tech_Table_Widget->Update_Table();
     Ui->Table_Widget->Update_Table();
+
+    if(!Errors.isEmpty())
+    {
+        const int Max = 10; //The message must not be bigger than the screen
+        QString Message = tr("%1 file(s) not saved:").arg(Errors.size()) + "\n\n" + QStringList(Errors.mid(0, Max)).join("\n");
+        if(Errors.size() > Max)
+            Message += "\n...";
+        QMessageBox::critical(this, tr("MOV MetaEdit"), Message);
+    }
 }
 
 //---------------------------------------------------------------------------
