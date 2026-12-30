@@ -804,9 +804,16 @@ class HdrMetadata(TestCase):
         self.check(self.content(1), ["--from", "test.xml"], self.content(1000))
 
     def test_invalid(self):
-        self.write(b"<DolbyLabsMDF/>", "test.xml")
-        row, = self.check_unchanged(mdat_first(video()), "--from", "test.xml", code=ERROR)
-        self.assertEqual(row["Luminance M"], "N")
+        self.write_xml(self.display(7, 1000))
+        for data in (b"<DolbyLabsMDF/>", b"<", b"<a", b"<a></a", b"<!", b"<![CDATA[", b"<!--",
+                     self.read("test.xml").replace(b"0.005", b"<![CDATA[0.005"),
+                     self.read("test.xml").replace(b"1000</Peak", b"<![CDATA[")):
+            with self.subTest(data):
+                self.write(data, "test.xml")
+                row, = self.check_unchanged(mdat_first(video()), "--from", "test.xml", code=ERROR)
+                self.assertEqual(row["Luminance M"], "N")
+                self.assertEqual(self.run_cli("--from", "test.xml", "--from-id", "8"), ERROR,
+                                 self.output)
 
 
 class Audio(TestCase):

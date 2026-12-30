@@ -207,7 +207,7 @@ int tfsxml_next(tfsxml_string* priv, tfsxml_string* n)
             {
                 unsigned long long probe = 0;
                 int i;
-                for (i = 1; i < 8; i++)
+                for (i = 1; i < 8 && i < priv->len; i++)
                 {
                     probe <<= 8;
                     probe |= priv->buf[i];
@@ -215,8 +215,8 @@ int tfsxml_next(tfsxml_string* priv, tfsxml_string* n)
                 if (probe == 0x5B43444154415BULL) /* "[CDATA[" */
                 {
                     probe = 0;
-                    priv->buf += 9;
-                    priv->len -= 9;
+                    priv->buf += 8;
+                    priv->len -= 8;
                     while (priv->len)
                     {
                         probe &= 0xFFFF;
@@ -266,7 +266,8 @@ int tfsxml_next(tfsxml_string* priv, tfsxml_string* n)
             {
                 while (priv->len && *priv->buf != '>')
                     next_char(priv);
-                next_char(priv);
+                if (priv->len)
+                    next_char(priv);
                 if (!level)
                 {
                     n->buf = NULL;
@@ -306,7 +307,8 @@ int tfsxml_next(tfsxml_string* priv, tfsxml_string* n)
             break;
         default:;
         }
-        next_char(priv);
+        if (priv->len)
+            next_char(priv);
     }
     n->buf = NULL;
     n->len = 0;
@@ -440,6 +442,11 @@ int tfsxml_value(tfsxml_string* priv, tfsxml_string* v)
                         buf++;
                         len--;
                     }
+                    if (!len) /* End not found */
+                    {
+                        *priv = priv_bak;
+                        return -1;
+                    }
                     v->buf = priv->buf;
                     v->len = len_sav - len;
                     if (v->len < priv->len)
@@ -540,7 +547,7 @@ int tfsxml_leave(tfsxml_string* priv)
             {
                 unsigned long long probe = 0;
                 int i;
-                for (i = 1; i < 8; i++)
+                for (i = 1; i < 8 && i < priv->len; i++)
                 {
                     probe <<= 8;
                     probe |= priv->buf[i];
@@ -548,8 +555,8 @@ int tfsxml_leave(tfsxml_string* priv)
                 if (probe == 0x5B43444154415BULL) /* "[CDATA[" */
                 {
                     probe = 0;
-                    priv->buf += 9;
-                    priv->len -= 9;
+                    priv->buf += 8;
+                    priv->len -= 8;
                     while (priv->len)
                     {
                         probe &= 0xFFFF;
