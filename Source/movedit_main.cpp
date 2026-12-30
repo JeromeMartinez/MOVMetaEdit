@@ -185,7 +185,7 @@ int main(int argc, char* argv[])
             {
                 if (par_h_New && !(Video->pasp.h == 9 && Video->pasp.v == 10))
                     pasp_ToModify = 'Y';
-                if (wscale_New && !(Track->WidthScale >= wscale_New*0.999 && Track->WidthScale <= wscale_New*1.001))
+                if (wscale_New && Track->WidthScale && !(Track->WidthScale >= wscale_New*0.999 && Track->WidthScale <= wscale_New*1.001))
                     wscale_ToModify = 'Y';
 
                 if (pasp_ToModify == 'Y')
