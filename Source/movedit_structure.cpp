@@ -433,7 +433,24 @@ void Structure::moov_trak_mdia_minf_stbl_stsd_xxxxVideo(atom* Up)
         IsOk = false;
         return;
     }
-    Up->DataSize = 0x4E;
+
+    // If the color table ID is null, palettized content has a color table before the other atoms (QuickTime)
+    size_t DataSize = 0x4E;
+    uint16_t Depth = BigEndian2int16u(Up->DataContent + 0x4A) & 0x1F; // Without the grayscale flag
+    uint16_t ColorTableID = BigEndian2int16u(Up->DataContent + 0x4C);
+    if ((Depth == 1 || Depth == 2 || Depth == 4 || Depth == 8) && !ColorTableID)
+    {
+        DataSize += 8;
+        if (Up->DataSize >= DataSize)
+            DataSize += ((size_t)BigEndian2int16u(Up->DataContent + 0x54) + 1) * 8; // Count of colors is minus 1
+        if (Up->DataSize < DataSize)
+        {
+            cout << " Can not parse moov_trak_mdia_minf_stbl_stsd_xxxxVideo (color table is too small)" << endl;
+            IsOk = false;
+            return;
+        }
+    }
+    Up->DataSize = DataSize;
 
     Track->Videos.resize(Track->Videos.size() + 1);
     Video = &Track->Videos[Track->Videos.size() - 1];

@@ -52,8 +52,14 @@ def tkhd(width=720, height=480, wscale=WSCALE_1, version=0):
                 struct.pack(">II", width << 16, height << 16))
 
 
-def entry(*extensions, code=b"dvc "):
-    return atom(code, bytes(range(1, 7)).replace(b"\1", b"\0"), bytes(72), *extensions)
+def entry(*extensions, code=b"dvc ", depth=24, color_table_id=0xFFFF):
+    return atom(code, bytes(range(1, 7)).replace(b"\1", b"\0"), bytes(68),
+                struct.pack(">HH", depth, color_table_id), *extensions)
+
+
+def color_table(count):
+    return struct.pack(">IHH", 0, 0x8000, count - 1) + b"".join(
+        struct.pack(">4H", i, i << 8, i << 8, i << 8) for i in range(count))
 
 
 def stsd(*entries):
@@ -129,7 +135,12 @@ def parse(data, begin=0, end=None):
         elif code == b"stsd":
             subs = parse(data, content + 8, stop)
         elif code in (b"dvc ", b"apcn"):
-            subs = parse(data, content + 78, stop)
+            depth, color_table_id = struct.unpack_from(">HH", data, content + 74)
+            content += 78
+            if color_table_id == 0 and depth & 0x1F in (1, 2, 4, 8):
+                content += 8 + 8 * (1 + struct.unpack_from(">H", data, content + 6)[0])
+            subs = parse(data, content, stop)
+            content = begin + header
         atoms.append(Atom(code, begin, data[content:stop], subs))
         begin = stop
     return atoms
@@ -426,6 +437,32 @@ class InsertPar(TestCase):
     def test_tkhd_after_mdia(self):
         self.check(mdat_first(video(tkhd_last=True)), ["-p", "-w"],
                    [(WSCALE_09, [[(9, 10)]])])
+
+    def test_color_table(self):
+        # PAR was inserted before the color table, which is before the other atoms
+        for depth, count in (1, 2), (2, 4), (4, 16), (8, 256), (0x22, 4), (0x28, 1):
+            with self.subTest(depth=depth):
+                table = color_table(count)
+                description = dict(depth=depth, color_table_id=0)
+                for args in ["-p"], ["-p", "-w"]:
+                    self.check(mdat_first(video(entry(table, **description))), args,
+                               [(WSCALE_09 if "-w" in args else WSCALE_1, [[(9, 10)]])])
+                    self.assertIn(table + pasp(9, 10), self.read())
+                self.check(mdat_first(video(entry(table, pasp(1, 1), **description))),
+                           ["-p"], [(WSCALE_1, [[(9, 10)]])])
+
+    def test_no_color_table(self):
+        # Default color table, or color table ID is not relevant with this depth
+        for depth, color_table_id in (8, 0xFFFF), (8, 8), (24, 0), (0, 0), (0x30, 0):
+            with self.subTest(depth=depth, color_table_id=color_table_id):
+                data = mdat_first(video(entry(depth=depth, color_table_id=color_table_id)))
+                self.check(data, ["-p"], [(WSCALE_1, [[(9, 10)]])])
+
+    def test_too_small_color_table(self):
+        for table in b"", bytes(7), color_table(256)[:-8], color_table(2)[:-1]:
+            with self.subTest(size=len(table)):
+                data = mdat_first(video(entry(table, depth=8, color_table_id=0)))
+                self.check_unchanged(data, "-p", code=WARNING)
 
     def test_too_small_entry(self):
         # Was injecting pasp out of the entry
