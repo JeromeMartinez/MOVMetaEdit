@@ -1038,6 +1038,26 @@ class Audio(TestCase):
         self.check(self.content(*before), ["--languages", "09=fr,10=de,it", "--channels", "9=L",
                                            "--channels-layout", "10=Mono"], self.content(*after))
 
+    def test_names_of_channels(self):
+        # Some labels had the same name, the discrete layouts were displayed as numbers
+        labels = [*range(46), 100, *range(200, 210), 301, 302, 304, 305, 400, 0x10000, 0x10001,
+                  0x1FFFF, 0xFFFFFFFF]
+        layouts = [1 << 16, *[i << 16 | n for i, n in enumerate(
+            (1, 2, 2, 2, 2, 2, 2, 4, 4, 5, 6, 8, 8, 3, 3, 4, 4, 5, 5, 5, 5, 6, 6, 6, 6, 7, 8, 8, 8,
+             8, 8, 3, 4, 3, 4, 5, 4, 5, 5, 6, 7, 6, 7, 7, 8, 16, 21, 16, 7, 2, 3, 4, 4, 4, 5),
+            100)], 0xFFFF0000, 0xFFFF0010]
+        for option, channels in (("--channels", [chan(0, label) for label in labels]),
+                                 ("--channels-layout", [chan(layout) for layout in layouts])):
+            with self.subTest(option):
+                content = self.content(*[(0, [atom]) for atom in channels])
+                row, = self.check_unchanged(content)
+                names = [name.split(") ", 1)[1]
+                         for name in (row["Channels"], *[track[2] for track in row["Tracks"]])]
+                self.assertEqual([name for name in names if names.count(name) != 1], [])
+                self.check(self.content(*[(0, ())] * len(channels)), [option, ",".join(names)],
+                           content)
+        self.assertEqual(names[layouts.index(147 << 16 | 16)], "DiscreteInOrder-16")
+
     def test_channels_replaced_or_deleted(self):
         before = self.content((0, [chan(STEREO)]), (0, [chan(0, 1, 2)]))
         for args, tracks, modified in (

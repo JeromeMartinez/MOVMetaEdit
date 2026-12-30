@@ -203,8 +203,8 @@ string mp4_chan_ChannelDescription (uint32_t ChannelLabel)
         case  14 : return "Vhc";
         case  15 : return "Vhr";
         case  16 : return "Trs";
-        case  17 : return "Trs";
-        case  18 : return "Trs";
+        case  17 : return "Trs2";
+        case  18 : return "Trs3";
         case  33 : return "Lrs";
         case  34 : return "Rrs";
         case  35 : return "Lw";
@@ -222,10 +222,10 @@ string mp4_chan_ChannelDescription (uint32_t ChannelLabel)
         case 201 : return "X";
         case 202 : return "Y";
         case 203 : return "Z";
-        case 204 : return "M";
+        case 204 : return "M2";
         case 205 : return "S";
-        case 206 : return "X";
-        case 207 : return "Y";
+        case 206 : return "X2";
+        case 207 : return "Y2";
         case 301 : return "HeadphonesLeft";
         case 302 : return "HeadphonesRight";
         case 304 : return "ClickTrack";
@@ -277,7 +277,9 @@ bool mp4_chan_ChannelCodes (string ChannelLabels, vector<uint32_t> &Codes, bool&
         }
 
         transform(Current.begin(), Current.end(), Current.begin(), ::tolower);
-        if (Current=="l")
+        if (Current=="(none)")
+            Code=0;
+        else if (Current=="l")
             Code=1;
         else if (Current=="r")
             Code=2;
@@ -486,7 +488,7 @@ string mp4_chan_ChannelLayout(uint32_t ChannelLayoutCode)
         case (153<<16) | 4: return "AC3_2.1.1";
         case (154<<16) | 5: return "AC3_3.1.1";
         default:
-            if ((ChannelLayoutCode & 0xFFFF0000) == 0x00000093)
+            if ((ChannelLayoutCode & 0xFFFF0000) == (147<<16))
                 return "DiscreteInOrder-" + to_string(ChannelLayoutCode & 0xFFFF);
             else if ((ChannelLayoutCode & 0xFFFF0000) == 0xFFFF0000)
                 return "Unknown-" + to_string(ChannelLayoutCode & 0xFFFF);
