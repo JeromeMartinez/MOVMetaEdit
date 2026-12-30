@@ -187,6 +187,12 @@ void Structure::moov(atom* Up)
     else
         moovIsPresent = true;
     moovOffsetMax = Up->StreamOffset + Up->TotalSize;
+    if (moovOffsetMax > FileSize)
+    {
+        cout << " Incomplete moov atom" << endl;
+        IsOk = false;
+        return;
+    }
 
     for (;;)
     {

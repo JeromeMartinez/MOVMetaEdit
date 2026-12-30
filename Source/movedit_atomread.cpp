@@ -96,7 +96,11 @@ atom* atom::Next()
 
     atom* Atom = new atom(F, this);
     Subs.push_back(Atom);
-    Atom->Parse();
+    if (Atom->Parse() && Up && Atom->StreamOffset + Atom->TotalSize > StreamOffset + TotalSize) // No test with root, last atom (e.g. mdat) may be incomplete
+    {
+        cout << " Atom is bigger than its parent" << endl;
+        Atom->IsOk = false;
+    }
     return Atom;
 }
 
