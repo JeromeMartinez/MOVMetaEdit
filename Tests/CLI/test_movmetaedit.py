@@ -321,10 +321,12 @@ class Display(TestCase):
 
     def test_non_ascii_name(self):
         self.write(mdat_first(video()), "d/\u00e9t\u00e9.mov")
-        for name in "d/\u00e9t\u00e9.mov", "d":
-            self.assertEqual(self.run_cli(name=name, env={"LC_ALL": "C.UTF-8"}), 0,
-                             self.output)
-            self.assertEqual(self.rows()[0][0], "\u00e9t\u00e9.mov")
+        for locale in "C.UTF-8", "C", "missing":
+            for name in "d/\u00e9t\u00e9.mov", "d":
+                with self.subTest(locale=locale, name=name):
+                    self.assertEqual(self.run_cli(name=name, env={"LC_ALL": locale}), 0,
+                                     self.output)
+                    self.assertEqual(self.rows()[0][0], "\u00e9t\u00e9.mov")
 
     def test_missing_file(self):
         self.assertEqual(self.run_cli(name="missing.mov"), ERROR)

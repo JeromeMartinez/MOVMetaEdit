@@ -6,8 +6,12 @@
 
 #include "movedit_structure.h"
 
+#ifndef _WIN32
+#include <langinfo.h>
+#endif
 #include <locale.h>
 #include <math.h>
+#include <string.h>
 #include <algorithm>
 #include <iostream>
 #include <iomanip>
@@ -94,7 +98,10 @@ static bool pasp_Insert(File &F, const Structure &S, const Structure::track_stru
 int main(int argc, char* argv[])
 {
 #ifndef _WIN32
-    setlocale(LC_CTYPE, ""); // Needed for non-ASCII file names
+    // Needed for non-ASCII file names, they are always UTF-8 for ZenLib
+    setlocale(LC_CTYPE, "");
+    if (strcmp(nl_langinfo(CODESET), "UTF-8") && !setlocale(LC_CTYPE, "C.UTF-8"))
+        setlocale(LC_CTYPE, "en_US.UTF-8");
 #endif
 
     if (argc < 2)
