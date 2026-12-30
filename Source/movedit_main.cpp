@@ -733,7 +733,8 @@ int main(int argc, char* argv[])
         }
     }
 
-    if ((!clef_New.empty() || clef_Delete ||
+    bool Core_Requested=
+         !clef_New.empty() || clef_Delete ||
          !prof_New.empty() || prof_Delete ||
          !enof_New.empty() || enof_Delete ||
          !fiel_New.empty() || fiel_Delete ||
@@ -753,7 +754,8 @@ int main(int argc, char* argv[])
          !maximum_content_light_level_New.empty() ||
          !maximum_frame_average_light_level_New.empty() ||
          !hdr_data_from_xml_New.empty() ||
-         !wscale_New.empty()) && AdID_Requested)
+         !wscale_New.empty();
+    if (Core_Requested && AdID_Requested)
     {
         cout << "Core options and Ad-ID options can not currently be used together" << endl;
         return ReturnValue_ERROR;
@@ -919,11 +921,14 @@ int main(int argc, char* argv[])
         string Name = ItemName->To_Local();
         Name.resize(Max, __T(' '));
 
+        // Parsing again before a modification, the file may be modified since the parsing if it has several names in the list
+        mp4_Handler* H = (mp4_Handler*)(*Item); //Hack for storing mp4_Handler
+        if ((Core_Requested || AdID_Requested) && !simulate && Item != Structures.begin() && H->Errors.str().empty())
+            H->Open(H->FileName_Get());
+
         if (AdID_Requested)
         {
             cout << Name << '|';
-
-            mp4_Handler* H = (mp4_Handler*)(*Item); //Hack for storing mp4_Handler
 
             AdID AdID_Content_Temp=AdID_Content;
             AdID_Content_Temp.SetName(ItemName->To_Local());
@@ -996,8 +1001,6 @@ int main(int argc, char* argv[])
         else
         {
             cout << Name << '|';
-
-            mp4_Handler* H = (mp4_Handler*)(*Item); //Hack for storing mp4_Handler
 
             bool OK;
             if (H->Errors.str().empty())

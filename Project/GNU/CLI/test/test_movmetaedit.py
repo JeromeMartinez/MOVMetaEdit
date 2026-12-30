@@ -447,6 +447,26 @@ class Files(TestCase):
         for name in names:
             self.assertEqual(self.read(name), mdat_first(video(pasp(9, 10))))
 
+    def test_several_names(self):
+        # Each name was parsed before the first modification, the second one used obsolete positions
+        for name in "a.mov", "symbolic.mov", "hard.mov":
+            for option, value in ("-p", "9:10"), ("--adid", "ABCD1234000H"):
+                for before in (mdat_first(video(), audio()),
+                               moov_first(free(1000), video(), audio())):
+                    with self.subTest(name, option=option, first=root(before).subs[1].code):
+                        self.write(before)
+                        self.assertEqual(self.run_cli(option, value), OK, self.output)
+                        shutil.rmtree(self.path("d"), ignore_errors=True)
+                        self.write(before, "d/a.mov")
+                        if name == "symbolic.mov":
+                            os.symlink("a.mov", self.path("d/" + name))
+                        elif name == "hard.mov":
+                            os.link(self.path("d/a.mov"), self.path("d/" + name))
+                        self.assertEqual(self.run_cli(option, value, names=["d/a.mov", "d/" + name]),
+                                         OK, self.output)
+                        self.assertEqual(dump(self.read("d/a.mov")), dump(self.read()))
+                        self.assertEqual(self.read("d/a.mov"), self.read())
+
     @unittest.skipIf(os.name == "nt" or os.geteuid() == 0, "permissions are not checked")
     def test_read_only(self):
         self.write(mdat_first(video()))
