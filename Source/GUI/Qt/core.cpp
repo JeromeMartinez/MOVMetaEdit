@@ -152,6 +152,11 @@ bool Core::Save_File(const QString& FileName)
     {
         FileInfo &F=Files[FileName];
 
+        //The file may have been modified since it was read, e.g. it is in the list with another name
+        F.H->Open(FileName.toLocal8Bit().constData());
+        if (!F.H->PerFile_Error.str().empty())
+            return false;
+
         if (F.MetaData.AdIDValid && !F.MetaData.AdIDRegistry.isEmpty() && !F.MetaData.AdIDValue.isEmpty() && (F.MetaData.AdIDRegistry != F.Previous.AdIDRegistry || F.MetaData.AdIDValue != F.Previous.AdIDValue))
         {
             Ztring Registry, Value;

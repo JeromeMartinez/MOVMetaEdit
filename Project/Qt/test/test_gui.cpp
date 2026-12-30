@@ -616,6 +616,33 @@ private slots:
     }
 
     //---------------------------------------------------------------------------
+    // The file is modified with each of its names
+    void Same_File()
+    {
+        const QString File = Write("test.mov");
+        QStringList Names(QStringList() << File << Path("./test.mov"));
+#ifndef Q_OS_WIN
+        Names << Path("link.mov");
+        QVERIFY(QFile::link(File, Names.last()));
+#endif
+        Core C;
+        foreach (const QString& Name, Names)
+            C.Open_Files(Name);
+        QCOMPARE((int)C.Files_Count(), (int)Names.size());
+
+        const QStringList Values = QStringList() << "788x576" << "720x576" << "704x576";
+        const char* const Fields[] = { "clef", "prof", "enof" };
+        for (int Pos = 0; Pos < Names.size(); Pos++)
+        {
+            MetaDataType* MetaData = C.Get_MetaData(Names[Pos]);
+            (Pos == 0 ? MetaData->clef : Pos == 1 ? MetaData->prof : MetaData->enof) = Values[Pos];
+            QVERIFY(C.Save_File(Names[Pos]));
+            for (int Pos2 = 0; Pos2 < 3; Pos2++)
+                QCOMPARE(Field(File, Fields[Pos2]), Pos2 <= Pos ? Values[Pos2] : QString());
+        }
+    }
+
+    //---------------------------------------------------------------------------
     void Window()
     {
         const QString File_1 = Write("ABCD1234567.mov"), File_2 = Write("b.mov"), File_3 = Write("c.mov");
