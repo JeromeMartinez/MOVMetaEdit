@@ -7,6 +7,7 @@
 #include <QtTest>
 #include <QAbstractButton>
 #include <QMessageBox>
+#include <QScreen>
 
 #include "core.h"
 #include "mainwindow.h"
@@ -330,7 +331,32 @@ private slots:
         QVERIFY(Table->rowCount() > 0);
     }
 
+    void Help()
+    {
+        MainWindow Window;
+        Dialog_Size = QSize();
+        QTimer::singleShot(0, this, SLOT(Close_Dialog()));
+        QVERIFY(QMetaObject::invokeMethod(&Window, "on_Menu_Help_Help_triggered"));
+
+        const QSize Screen = QApplication::primaryScreen()->size();
+        QVERIFY(Dialog_Size.width() > Screen.width() / 2);
+        QVERIFY(Dialog_Size.width() < Screen.width());
+        QVERIFY(Dialog_Size.height() < Screen.height());
+    }
+
 public slots:
+    void Close_Dialog()
+    {
+        QWidget* Dialog = QApplication::activeModalWidget();
+        if(Dialog)
+        {
+            Dialog_Size = Dialog->size();
+            Dialog->close();
+        }
+        else
+            QTimer::singleShot(10, this, SLOT(Close_Dialog()));
+    }
+
     void Answer()
     {
         QMessageBox* Box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
@@ -371,6 +397,7 @@ private:
     }
 
     QList<QMessageBox::StandardButton> Answers;
+    QSize Dialog_Size;
 };
 
 QTEST_MAIN(Tests)

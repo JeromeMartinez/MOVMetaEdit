@@ -5,8 +5,12 @@
 */
 
 #include <QDesktopServices>
-#include <QDesktopWidget>
 #include <QApplication>
+#if QT_VERSION < 0x050000
+#include <QDesktopWidget>
+#else
+#include <QScreen>
+#endif
 
 #include "config.h"
 #include "helpdialog.h"
@@ -17,11 +21,13 @@ HelpDialog::HelpDialog(QWidget* Parent) : QDialog(Parent), Ui(new Ui::HelpDialog
 {
     Ui->setupUi(this);
 
-    move(QApplication::desktop()->screenGeometry().width() / 10,
-        QApplication::desktop()->screenGeometry().height() / 10);
-    resize(QApplication::desktop()->screenGeometry().width() -
-        QApplication::desktop()->screenGeometry().width() / 10*2,
-        QApplication::desktop()->screenGeometry().height() / 2);
+#if QT_VERSION < 0x050000
+    const QSize Size = QApplication::desktop()->screenGeometry().size();
+#else
+    const QSize Size = QApplication::primaryScreen()->size();
+#endif
+    move(Size.width() / 10, Size.height() / 10);
+    resize(Size.width() - Size.width() / 10*2, Size.height() / 2);
 }
 
 //---------------------------------------------------------------------------
