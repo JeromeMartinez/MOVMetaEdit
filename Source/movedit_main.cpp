@@ -191,6 +191,7 @@ int main(int argc, char* argv[])
         S.Parse();
         F_Parsed.Close();
 
+        bool HasError = false; // The file is no more modified after an error, its content is not known
         if (S.IsOk)
         {
             for (std::vector<Structure::track_struct>::iterator Track = S.Tracks.begin(); Track != S.Tracks.end(); Track++)
@@ -198,7 +199,6 @@ int main(int argc, char* argv[])
                     for (std::vector<Structure::track_struct::video_struct>::iterator Video = Track->Videos.begin(); Video != Track->Videos.end(); Video++)
         {
             stringstream Row;
-            Row << "|";
 
             // Test if must be modified
             char pasp_ToModify = ' ';
@@ -218,40 +218,25 @@ int main(int argc, char* argv[])
                         AddFile(ListNotCorrected, S.Name);
                     }
                 }
-
-                if (pasp_ToModify != ' ' || wscale_ToModify != ' ')
-                {
-                    if (pasp_ToModify == 'N')
-                        Row << " No|";
-                    else
-                        Row << "Mod|";
-                }
-                else
-                    Row << "Yes|";
             }
-            else
-            {
-                Row << "Yes|";
-            }
+            const bool IsToModify = pasp_ToModify == 'Y' || wscale_ToModify == 'Y';
 
-            // OK
             File F;
-            if ((pasp_ToModify == 'Y' || wscale_ToModify == 'Y') && !simulate)
+            if (IsToModify && !simulate && !HasError)
             {
                 File::access_t Access = File::Access_Write;
                 if (pasp_ToModify == 'Y' && !Video->pasp.IsPresent)
                     Access = File::Access_Read_Write;
                 if (!F.Open(S.Name, Access))
                 {
+                    HasError = true;
                     AddFile(ListOpenError, S.Name);
-                    if (pasp_ToModify == 'Y')
-                        pasp_ToModify = 'N';
-                    if (wscale_ToModify == 'Y')
-                        wscale_ToModify = 'N';
                 }
             }
 
             // PAR
+            if (pasp_ToModify == 'Y' && HasError)
+                pasp_ToModify = 'N';
             if (Video->pasp.IsPresent)
             {
                 stringstream Temp;
@@ -272,6 +257,7 @@ int main(int argc, char* argv[])
                         int32u2BigEndian(Buffer + 4, par_v_New);
                         if (!WriteAt(F, Video->pasp.Offset, Buffer, 8))
                         {
+                            HasError = true;
                             pasp_ToModify = 'N';
                             AddFile(ListWritingError, S.Name);
                         }
@@ -284,6 +270,7 @@ int main(int argc, char* argv[])
                 }
                 else
                 {
+                    HasError = true;
                     pasp_ToModify = 'N';
                     AddFile(ListWritingError, S.Name);
                 }
@@ -301,6 +288,8 @@ int main(int argc, char* argv[])
             Row << "|";
 
             // w-scale
+            if (wscale_ToModify == 'Y' && HasError)
+                wscale_ToModify = 'N';
             if (Track->WidthScale)
             {
                 Row << setprecision(3) << fixed << setw(7) << Track->WidthScale;
@@ -316,12 +305,14 @@ int main(int argc, char* argv[])
                         int16u2BigEndian(Buffer + 2, After);
                         if (!WriteAt(F, Track->WidthScalePos, Buffer, 4))
                         {
+                            HasError = true;
                             wscale_ToModify = 'N';
                             AddFile(ListWritingError, S.Name);
                         }
                     }
                     else
                     {
+                        HasError = true;
                         wscale_ToModify = 'N';
                         AddFile(ListSeekError, S.Name);
                     }
@@ -331,8 +322,18 @@ int main(int argc, char* argv[])
             else
                 Row << "       | ";
             Row << "|";
+
+            // OK
+            const char* Ok = "Yes";
+            if (IsToModify && HasError)
+                Ok = "   ";
+            else if (pasp_ToModify == 'N')
+                Ok = " No";
+            else if (IsToModify)
+                Ok = "Mod";
+
             List.push_back(*Item);
-            Rows.push_back(Row.str());
+            Rows.push_back(string("|") + Ok + "|" + Row.str());
         }
         }
         else

@@ -436,19 +436,37 @@ class InsertPar(TestCase):
     def test_disk_full(self):
         # Error was not detected, and the file was corrupted
         track = video(after_stsd=atom(b"stts", bytes(range(200))))  # Some content to move
-        size = 4096 - len(mdat_first(track)) + len(MEDIA)
-        data = FTYP + atom(b"mdat", bytes(size)) + moov(track)
+        size = 4096 - len(mdat_first(track, track)) + len(MEDIA)
+        data = FTYP + atom(b"mdat", bytes(size)) + moov(track, track)
         self.assertEqual(len(data), 4096)
+        for args in ["-p"], ["-p", "-w"]:
+            with self.subTest(args):
+                self.write(data)
+                # File size limit is 4096 bytes, output is a pipe so not limited
+                process = subprocess.run(
+                    [sys.executable, "-c", "import os, resource, signal, sys\n"
+                     "signal.signal(signal.SIGXFSZ, signal.SIG_IGN)\n"
+                     "resource.setrlimit(resource.RLIMIT_FSIZE, (4096, 4096))\n"
+                     "os.execv(sys.argv[1], sys.argv[1:])", BINARY, "test.mov"] + args,
+                    cwd=self.dir, stdout=subprocess.PIPE, timeout=10)
+                self.output = process.stdout.decode()
+                self.assertEqual(process.returncode, ERROR, self.output)
+                self.assertEqual(self.output.split("write error")[1].splitlines()[1:],
+                                 ["test.mov"])
+                # No modification of the file after an error
+                self.assertEqual(self.read(), data)
+                self.assertEqual(self.rows(), [["test.mov", "", "", "N", "720", "1.000",
+                                                "N" if "-w" in args else ""]] * 2)
+
+    @unittest.skipIf(os.name == "nt" or os.geteuid() == 0, "permissions are not checked")
+    def test_read_only_file(self):
+        # Was "Mod" in the summary
+        data = mdat_first(video())
         self.write(data)
-        # File size limit is 4096 bytes, output is a pipe so not limited
-        process = subprocess.run(
-            [sys.executable, "-c", "import os, resource, signal, sys\n"
-             "signal.signal(signal.SIGXFSZ, signal.SIG_IGN)\n"
-             "resource.setrlimit(resource.RLIMIT_FSIZE, (4096, 4096))\n"
-             "os.execv(sys.argv[1], sys.argv[1:])", BINARY, "test.mov", "-p"],
-            cwd=self.dir, stdout=subprocess.PIPE, timeout=10)
-        self.assertEqual(process.returncode, ERROR, process.stdout)
-        self.assertIn(b"write error", process.stdout)
+        os.chmod(self.path(), 0o444)
+        self.assertEqual(self.run_cli("-p", "-w"), ERROR, self.output)
+        self.assertIn("unable to open these files for writing:\ntest.mov\n", self.output)
+        self.assertEqual(self.rows(), [["test.mov", "", "", "N", "720", "1.000", "N"]])
         self.assertEqual(self.read(), data)
 
 
