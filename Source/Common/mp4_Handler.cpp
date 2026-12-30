@@ -1027,10 +1027,6 @@ bool mp4_Handler::Open(const string &FileName)
 //---------------------------------------------------------------------------
 bool mp4_Handler::Save()
 {
-    Chunks->Global->CS.Enter();
-    Chunks->Global->Progress=(float)0.05;
-    Chunks->Global->CS.Leave();
-    
     //Init
     PerFile_Error.str(string());
 
@@ -1041,6 +1037,10 @@ bool mp4_Handler::Save()
         PerFile_Error << "Internal error";
         return false;
     }
+
+    Chunks->Global->CS.Enter();
+    Chunks->Global->Progress=(float)0.05;
+    Chunks->Global->CS.Leave();
 
     //Write only if modified
     if (!IsModified_Get())
