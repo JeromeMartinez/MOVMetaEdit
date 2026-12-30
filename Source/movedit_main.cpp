@@ -214,13 +214,19 @@ int main(int argc, char* argv[])
 
             // OK
             File F;
-            if ((pasp_ToModify || wscale_ToModify) && !simulate)
+            if ((pasp_ToModify == 'Y' || wscale_ToModify == 'Y') && !simulate)
             {
                 File::access_t Access = File::Access_Write;
                 if (pasp_ToModify && !(Video->pasp.h || Video->pasp.v))
                     Access = File::Access_Read_Write;
                 if (!F.Open((*Item)->Name, Access))
+                {
                     ListOpenError.push_back((*Item)->Name);
+                    if (pasp_ToModify == 'Y')
+                        pasp_ToModify = 'N';
+                    if (wscale_ToModify == 'Y')
+                        wscale_ToModify = 'N';
+                }
             }
 
             // PAR
