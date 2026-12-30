@@ -161,14 +161,16 @@ def stbl(description, samples=10, duration=1000, sample_size=10, offset=0, stts=
 
 
 def trak(kind, media_header, sample_table, *tail, id, header=None, language=0, media=None,
-         name=b"\7Handler", references=(full_atom(b"url ", flags=1),), edits=None):
+         name=b"\7Handler", references=(full_atom(b"url ", flags=1),), edits=None,
+         table_first=False):
+    media_information = [media_header, hdlr(b"dhlr", b"url ", name),
+                         atom(b"dinf", full_atom(b"dref", struct.pack(">I", len(references)),
+                                                 *references))]
+    media_information.insert(0 if table_first else 3, sample_table)
     return atom(b"trak", header or tkhd(id), atom(b"edts", edits or elst((10000, 0, 1))),
                 atom(b"mdia", mdhd(language) if media is None else media,
                      hdlr(b"mhlr", kind, name),
-                     atom(b"minf", media_header, hdlr(b"dhlr", b"url ", name),
-                          atom(b"dinf", full_atom(b"dref", struct.pack(">I", len(references)),
-                                                  *references)),
-                          sample_table)), *tail)
+                     atom(b"minf", *media_information)), *tail)
 
 
 def video(*extensions, tail=(), id=1, entry=None, stts=None, **kwargs):
@@ -1545,6 +1547,14 @@ class Layout(TestCase):
                       elst((5000, -1, 1), (2 ** 33, 2 ** 33, 1), version=1)):
             self.check(mdat_first(video(edits=edits)), ["-p", "9:10"],
                        mdat_first(video(pasp(9, 10), edits=edits)))
+
+    def test_media_header_after_sample_table(self):
+        # The video and audio tracks were not found
+        def content(*extensions, layout=()):
+            return mdat_first(video(*extensions, table_first=True),
+                              audio(*layout, table_first=True))
+        self.check(content(), ["-p", "9:10", "--channels-layout", "Mono"],
+                   content(pasp(9, 10), layout=[chan(MONO)]))
 
     def test_same_size(self):
         self.check(moov_first(b"", video(pasp(1, 1))), ["-p", "9:10", "-w", "0.9"],
