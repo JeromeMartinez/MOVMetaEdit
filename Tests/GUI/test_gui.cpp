@@ -344,6 +344,21 @@ private slots:
         QVERIFY(Dialog_Size.height() < Screen.height());
     }
 
+    // Dialogs were kept in memory up to the end
+    void Dialogs_Deleted()
+    {
+        MainWindow Window;
+        const char* const Slots[] = { "on_Menu_Help_Help_triggered", "on_Menu_Help_About_triggered" };
+        for(int Pos = 0; Pos < 2; Pos++)
+        {
+            Dialog_Size = QSize();
+            QTimer::singleShot(0, this, SLOT(Close_Dialog()));
+            QVERIFY(QMetaObject::invokeMethod(&Window, Slots[Pos]));
+            QVERIFY(!Dialog_Size.isEmpty());
+            QVERIFY(Window.findChildren<QDialog*>().isEmpty());
+        }
+    }
+
 public slots:
     void Close_Dialog()
     {
