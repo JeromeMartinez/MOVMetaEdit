@@ -25,6 +25,7 @@ namespace Element
     const uint32_t minf = 0x6D696E66;
     const uint32_t moov = 0x6D6F6F76;
     const uint32_t pasp = 0x70617370;
+    const uint32_t skip = 0x736B6970;
     const uint32_t stbl = 0x7374626C;
     const uint32_t stsd = 0x73747364;
     const uint32_t trak = 0x7472616B;

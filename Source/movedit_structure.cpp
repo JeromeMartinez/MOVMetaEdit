@@ -60,9 +60,11 @@ void Structure::Parse()
         if (Root_->Subs.size() <= 1)
             switch (Item->Code)
             {
+                case Element::free:
                 case Element::ftyp:
                 case Element::mdat:
                 case Element::moov:
+                case Element::skip:
                 case Element::wide:
                     break;
                 default:
