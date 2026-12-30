@@ -1076,11 +1076,19 @@ int main(int argc, char* argv[])
                 else if (chan_Delete)
                     H->Remove("chan");
 
+                //Reasons of the refused modifications, kept because Save() removes them
+                string Refused=H->PerFile_Error.str();
+                H->PerFile_Error.str(string());
+
                 if (!simulate)
                     H->Save();
 
                 if (!H->PerFile_Error.str().empty())
+                {
                     OK = false;
+                    H->PerFile_Error << endl;
+                }
+                H->PerFile_Error << Refused;
             }
 
             cout << (OK?"Yes":"No ") << '|';
@@ -1250,9 +1258,11 @@ int main(int argc, char* argv[])
     for (std::vector<Structure*>::iterator Item = Structures.begin(); Item != Structures.end(); Item++)
     {
         mp4_Handler* H = (mp4_Handler*)(*Item); //Hack for storing mp4_Handler
-        if (!H->PerFile_Error.str().empty())
+        istringstream Errors(H->PerFile_Error.str());
+        string Error;
+        while (getline(Errors, Error))
         {
-            cout << H->PerFile_Error.str() << endl;
+            cout << H->FileName_Get() << ": " << Error << endl;
             ToReturn = ReturnValue_ERROR;
         }
     }

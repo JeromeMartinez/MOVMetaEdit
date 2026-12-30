@@ -82,6 +82,7 @@ private:
     //---------------------------------------------------------------------------
     //Helpers - Per item
     string          Get             (const string &Field,                       mp4_Base::global::block_strings* &Chunk_Strings);
+    bool            Set_Internal    (const string &Field, const string &Value,  bool Simulate);
     bool            Set             (const string &Field, const string &Value,  mp4_Base::global::block_strings* &Chunk_Strings, int32u Chunk_Name2, int32u Chunk_Name3=0x00000000);
     bool            IsModified      (const string &Field,                       mp4_Base::global::block_strings* &Chunk_Strings);
     bool            IsOriginal      (const string &Field, const string &Value,  mp4_Base::global::block_strings* &Chunk_Strings);

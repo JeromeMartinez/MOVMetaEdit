@@ -1929,6 +1929,28 @@ string mp4_Handler::Get(const string &Field)
 //---------------------------------------------------------------------------
 bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
 {
+    size_t Error_Size=PerFile_Error.str().size();
+    if (Set_Internal(Field, Value, Simulate))
+        return true;
+
+    //Reason, if there is no specific one
+    if (PerFile_Error.str().size()==Error_Size)
+    {
+        size_t FirstVideoIndex=Chunks->Global->moov_trak_FirstVideoIndex;
+        PerFile_Error << "Cannot set " << Field << "; ";
+        if (Field!="lang" && Field!="chan" && (FirstVideoIndex==(size_t)-1 || !Chunks->Global->moov_trak[FirstVideoIndex]->moov_trak_mdia_minf_stbl_stsd_xxxxVideo_Present))
+            PerFile_Error << "no supported video track is present";
+        else
+            PerFile_Error << "value is not valid";
+    }
+    PerFile_Error << endl;
+
+    return false;
+}
+
+//---------------------------------------------------------------------------
+bool mp4_Handler::Set_Internal(const string &Field, const string &Value, bool Simulate)
+{
     //Integrity
     if (Chunks==NULL)
     {
@@ -2200,7 +2222,10 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
             swap(max, min);
 
         if (!Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_mdcv.count(Chunks->Global->moov_trak_FirstVideoIndex)) // Check if primaries values are present
+        {
+            PerFile_Error << "Cannot set luminance; display primaries are not present";
             return false;
+        }
 
         if (!Simulate)
         {
@@ -2710,6 +2735,7 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
 
             if (!Found)
             {
+                PerFile_Error << "Cannot set " << Field << "; audio track " << Track << " is not present";
                 Ok=false;
                 continue;
             }
@@ -2811,6 +2837,7 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
 
             if (!Found)
             {
+                PerFile_Error << "Cannot set " << Field << "; audio track " << Track << " is not present";
                 Ok=false;
                 continue;
             }
@@ -2868,7 +2895,7 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
     {
         if (Chunks->Global->moov_trak_FirstVideoIndex==(size_t)-1 ||
             !Chunks->Global->moov_trak_tkhd.count(Chunks->Global->moov_trak_FirstVideoIndex))
-            return false; // TODO: Error mesg
+            return false;
 
         if (!mp4_Numbers(Field, Value, Numbers))
             return false;
@@ -2878,8 +2905,8 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
         {
             Chunks->Global->moov_trak_tkhd[Chunks->Global->moov_trak_FirstVideoIndex]->Matrix[0]=wScale;
             Chunks->Global->moov_trak_tkhd_Modified=true;
-            return true;
         }
+        return true;
     }
 
     return false;

@@ -582,6 +582,30 @@ class Files(TestCase):
                         self.assertEqual(dump(self.read("d/a.mov")), dump(self.read()))
                         self.assertEqual(self.read("d/a.mov"), self.read())
 
+    def test_reason_of_refused_modification(self):
+        # There was no reason, or it was without the name of the file
+        for name, data in (("a.mov", mdat_first(audio())), ("b.mov", mdat_first(video())),
+                           ("c.mov", moov_first(b"", video(), audio())), ("d.mov", FTYP),
+                           ("e.mov", mdat_first())):
+            self.write(data, name)
+        names = "a.mov", "b.mov", "c.mov", "d.mov", "e.mov"
+        self.assertEqual(self.run_cli("-p", "9:10", "--languages", "fr", names=names), ERROR)
+        self.assertEqual(self.output.splitlines()[-6:], [
+            "a.mov: Cannot set pasp; no supported video track is present",
+            "b.mov: Cannot set lang; audio track 0 is not present",
+            "c.mov: moov size exceeds free space before mdat atom",
+            "d.mov: invalid MP4/MOV: no mdat atom",
+            "e.mov: Cannot set pasp; no supported video track is present",
+            "e.mov: Cannot set lang; audio track 0 is not present"])
+        # The other fields are written
+        self.check_data(self.read("a.mov"), mdat_first(audio(language=1)))
+        self.check_data(self.read("b.mov"), mdat_first(video(pasp(9, 10))))
+        self.check_unchanged(FTYP + MDAT + MDAT + moov(video()), "--timecode", "01:00:00:00",
+                             code=ERROR)
+        self.assertIn("when multiple mdat boxes are present", self.output)
+        self.check_unchanged(mdat_first(video()), "--luminance", "1000,1", code=ERROR)
+        self.assertIn("display primaries are not present", self.output)
+
     @unittest.skipUnless(resource, "resource limits are not available")
     def test_many_files_with_error(self):
         # Files were not closed after an error
@@ -820,6 +844,7 @@ class Fields(TestCase):
                          ["--timecode", "01:00:00:00"]):
                 with self.subTest(args):
                     self.check_unchanged(data, *args, code=ERROR)
+                    self.assertIn("\ntest.mov: Cannot set ", self.output)
             self.check_unchanged(data)
 
     def test_two_video_descriptions(self):
