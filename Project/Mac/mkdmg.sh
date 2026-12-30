@@ -134,7 +134,7 @@ fi
 test -e .DS_Store && rm -fr .DS_Store
 cd - >/dev/null
 
-. Osascript_${KIND}.sh
+. ./Osascript_${KIND}.sh
 osascript_Function
 
 hdiutil detach "${DEVICE}"
