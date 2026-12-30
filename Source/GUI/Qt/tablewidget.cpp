@@ -315,7 +315,7 @@ void TableWidget::resizeEvent(QResizeEvent* Event)
         qreal Total_Old = columnWidth(0) + columnWidth(1) + columnWidth(2);
         qreal Col0_Percent = columnWidth(0) * 100 / Total_Old;
         qreal Col1_Percent = columnWidth(1) * 100 / Total_Old;
-        qreal Col2_Percent = columnWidth(1) * 100 / Total_Old;
+        qreal Col2_Percent = columnWidth(2) * 100 / Total_Old;
 
         setColumnWidth(0, Total_New * Col0_Percent / 100);
         setColumnWidth(1, Total_New * Col1_Percent / 100);
