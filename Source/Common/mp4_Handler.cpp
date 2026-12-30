@@ -692,6 +692,81 @@ bool mp4_mdhd_LanguageCode(string LanguageLabel, uint16_t &Code, bool &Ignore, b
 }
 
 //---------------------------------------------------------------------------
+bool mp4_Numbers (const string &Field, const string &Value, vector<double> &Numbers)
+{
+    static const struct
+    {
+        const char* Field;
+        const char* Separators; // One after each number but the last one
+        double      Min;
+        double      Max;
+        bool        IsInteger;
+    }
+    Formats[]=
+    {
+        {"clef",                              "x",                 0, 0xFFFFFFFF/65536.0, false}, // 16.16
+        {"prof",                              "x",                 0, 0xFFFFFFFF/65536.0, false}, // 16.16
+        {"enof",                              "x",                 0, 0xFFFFFFFF/65536.0, false}, // 16.16
+        {"stsd_xxxxvideo_version",            "",                  0, 3,                  true},
+        {"temporal_quality",                  "",                  0, 0xFFFFFFFF,         true},
+        {"fiel",                              ",",                 0, 0xFF,               true},
+        {"colr",                              ",,",                0, 0xFFFF,             true},
+        {"gama",                              "",                  0, 0xFFFFFFFF/65536.0, false}, // 16.16
+        {"pasp",                              ":",                 1, 0xFFFFFFFF,         true},
+        {"display_primaries",                 ",,,,,,,",           0, 0xFFFF/50000.0,     false},
+        {"luminance",                         ",",                 0, 0xFFFFFFFF/10000.0, false},
+        {"maximum_content_light_level",       "",                  0, 0xFFFF,             false},
+        {"maximum_frame_average_light_level", "",                  0, 0xFFFF,             false},
+        {"clap",                              ":,:,:,:", -2147483648.0, 0xFFFFFFFF,       true},
+        {"wscale",                            "",             -32768, 0x7FFFFFFF/65536.0, false}, // 16.16, signed
+        {"hdr_data_from_xml_id",              "",                  0, 0xFFFFFFFF,         true},
+    };
+
+    Numbers.clear();
+    for (const auto& Format : Formats)
+    {
+        if (Field!=Format.Field)
+            continue;
+
+        const char* Pos=Value.c_str();
+        for (const char* Separator=Format.Separators; ; Separator++)
+        {
+            char* End;
+            double Number=strtod(Pos, &End);
+            if (End==Pos || !(Number>=Format.Min && Number<=Format.Max) || (Format.IsInteger && Number!=floor(Number)))
+                return false;
+            Numbers.push_back(Number);
+
+            if (Field=="clap" && *Separator==':' && *End!=':')
+            {
+                Numbers.push_back(1); // Denominators are optional
+                Separator++;
+            }
+
+            if (!*Separator)
+            {
+                if (End!=Value.c_str()+Value.size())
+                    return false;
+                break;
+            }
+
+            if (*End!=*Separator)
+                return false;
+            Pos=End+1;
+        }
+
+        if (Field=="clap") // Only the offsets may be negative, and denominators can not be 0
+            for (size_t i=0; i<Numbers.size(); i++)
+                if (i!=4 && i!=6 && Numbers[i]<i%2)
+                    return false;
+
+        return true;
+    }
+
+    return false;
+}
+
+//---------------------------------------------------------------------------
 int64u stts_SamplesFromDuration(const vector<mp4_Base::global::block_moov_trak_mdia_minf_stbl_stts::entry>& SttsEntries, int64u Duration)
 {
     int64u RemainingTime=Duration;
@@ -1746,6 +1821,7 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
     }
 
     //Setting it
+    vector<double> Numbers;
     if (Field=="com.universaladid.idregistry" || Field == "com.universaladid.idvalue")
     {
             if (Simulate)
@@ -1813,9 +1889,9 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
         if (Chunks->Global->moov_trak_FirstVideoIndex==(size_t)-1)
             return false;
 
-        double Width=0, Height=0;
-        if (sscanf(Value.c_str(), "%lfx%lf", &Width, &Height)!=2)
+        if (!mp4_Numbers(Field, Value, Numbers))
             return false;
+        double Width=Numbers[0], Height=Numbers[1];
 
         if (!Simulate && Field=="clef")
         {
@@ -1861,9 +1937,9 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
         if (Chunks->Global->moov_trak_FirstVideoIndex==(size_t)-1 || !Chunks->Global->moov_trak[Chunks->Global->moov_trak_FirstVideoIndex]->moov_trak_mdia_minf_stbl_stsd_xxxxVideo_Present)
             return false;
 
-        uint16_t Version=0;
-        if (sscanf(Value.c_str(), "%hu", &Version)!=1 || Version>0x3)
+        if (!mp4_Numbers(Field, Value, Numbers))
             return false;
+        uint16_t Version=(uint16_t)Numbers[0];
 
         if (!Simulate)
         {
@@ -1881,9 +1957,9 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
         if (Chunks->Global->moov_trak_FirstVideoIndex==(size_t)-1 || !Chunks->Global->moov_trak[Chunks->Global->moov_trak_FirstVideoIndex]->moov_trak_mdia_minf_stbl_stsd_xxxxVideo_Present)
             return false;
 
-        uint32_t Quality=0;
-        if (sscanf(Value.c_str(), "%u", &Quality)!=1)
+        if (!mp4_Numbers(Field, Value, Numbers))
             return false;
+        uint32_t Quality=(uint32_t)Numbers[0];
 
         if (!Simulate)
         {
@@ -1901,9 +1977,9 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
         if (Chunks->Global->moov_trak_FirstVideoIndex==(size_t)-1 || !Chunks->Global->moov_trak[Chunks->Global->moov_trak_FirstVideoIndex]->moov_trak_mdia_minf_stbl_stsd_xxxxVideo_Present)
             return false;
 
-        uint16_t Fields=0, Detail=0;
-        if (sscanf(Value.c_str(), "%hu,%hu", &Fields, &Detail)!=2 || Fields>0xFF || Detail>0xFF)
+        if (!mp4_Numbers(Field, Value, Numbers))
             return false;
+        uint8_t Fields=(uint8_t)Numbers[0], Detail=(uint8_t)Numbers[1];
 
         if (!Simulate)
         {
@@ -1921,10 +1997,9 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
         if (Chunks->Global->moov_trak_FirstVideoIndex==(size_t)-1 || !Chunks->Global->moov_trak[Chunks->Global->moov_trak_FirstVideoIndex]->moov_trak_mdia_minf_stbl_stsd_xxxxVideo_Present)
             return false;
 
-        uint16_t Primaries=0, Transfer=0, Matrix=0;
-        if (sscanf(Value.c_str(), "%hu,%hu,%hu", &Primaries, &Transfer, &Matrix)!=3)
-        if (!Primaries || !Transfer || !Matrix)
+        if (!mp4_Numbers(Field, Value, Numbers))
             return false;
+        uint16_t Primaries=(uint16_t)Numbers[0], Transfer=(uint16_t)Numbers[1], Matrix=(uint16_t)Numbers[2];
 
         if (!Simulate)
         {
@@ -1943,9 +2018,9 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
         if (Chunks->Global->moov_trak_FirstVideoIndex==(size_t)-1 || !Chunks->Global->moov_trak[Chunks->Global->moov_trak_FirstVideoIndex]->moov_trak_mdia_minf_stbl_stsd_xxxxVideo_Present)
             return false;
 
-        double Gamma=0;
-        if (sscanf(Value.c_str(), "%lf", &Gamma)!=1)
+        if (!mp4_Numbers(Field, Value, Numbers))
             return false;
+        double Gamma=Numbers[0];
 
         if (!Simulate)
         {
@@ -1962,9 +2037,9 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
         if (Chunks->Global->moov_trak_FirstVideoIndex==(size_t)-1 || !Chunks->Global->moov_trak[Chunks->Global->moov_trak_FirstVideoIndex]->moov_trak_mdia_minf_stbl_stsd_xxxxVideo_Present)
             return false;
 
-        uint32_t hSpacing=0, vSpacing=0;
-        if (sscanf(Value.c_str(), "%u:%u", &hSpacing, &vSpacing)!=2)
+        if (!mp4_Numbers(Field, Value, Numbers))
             return false;
+        uint32_t hSpacing=(uint32_t)Numbers[0], vSpacing=(uint32_t)Numbers[1];
 
         if (!Simulate)
         {
@@ -1982,8 +2057,7 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
         if (Chunks->Global->moov_trak_FirstVideoIndex==(size_t)-1 || !Chunks->Global->moov_trak[Chunks->Global->moov_trak_FirstVideoIndex]->moov_trak_mdia_minf_stbl_stsd_xxxxVideo_Present)
             return false;
 
-        double x1=0,y1=0,x2=0,y2=0,x3=0,y3=0, wp_x=0, wp_y=0;
-        if (sscanf(Value.c_str(), "%lf,%lf,%lf,%lf,%lf,%lf,%lf,%lf", &x1, &y1, &x2, &y2, &x3, &y3, &wp_x, &wp_y)!=8)
+        if (!mp4_Numbers(Field, Value, Numbers))
             return false;
 
         if (!Simulate)
@@ -1991,9 +2065,8 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
             if (!Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_mdcv.count(Chunks->Global->moov_trak_FirstVideoIndex))
                 Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_mdcv[Chunks->Global->moov_trak_FirstVideoIndex]=new mp4_Base::global::block_moov_trak_mdia_minf_stbl_stsd_xxxx_mdcv();
 
-            const double Primaries[]={x1, y1, x2, y2, x3, y3, wp_x, wp_y};
             for (size_t c=0; c<8; c++)
-                Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_mdcv[Chunks->Global->moov_trak_FirstVideoIndex]->Primaries[mp4_mdcv_Primaries_Order[c]]=Primaries[c];
+                Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_mdcv[Chunks->Global->moov_trak_FirstVideoIndex]->Primaries[mp4_mdcv_Primaries_Order[c]]=Numbers[c];
             Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_mdcv_Modified=true;
         }
         return true;
@@ -2003,14 +2076,11 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
         if (Chunks->Global->moov_trak_FirstVideoIndex==(size_t)-1 || !Chunks->Global->moov_trak[Chunks->Global->moov_trak_FirstVideoIndex]->moov_trak_mdia_minf_stbl_stsd_xxxxVideo_Present)
             return false;
 
-        double max=0,min=0;
-        if (sscanf(Value.c_str(), "%lf,%lf", &max, &min)!=2)
+        if (!mp4_Numbers(Field, Value, Numbers))
             return false;
-
+        double max=Numbers[0], min=Numbers[1];
         if (max < min)
-        {
-             double temp(max); max=min; min=temp;
-        }
+            swap(max, min);
 
         if (!Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_mdcv.count(Chunks->Global->moov_trak_FirstVideoIndex)) // Check if primaries values are present
             return false;
@@ -2031,9 +2101,9 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
         if (Chunks->Global->moov_trak_FirstVideoIndex==(size_t)-1 || !Chunks->Global->moov_trak[Chunks->Global->moov_trak_FirstVideoIndex]->moov_trak_mdia_minf_stbl_stsd_xxxxVideo_Present)
             return false;
 
-        double max=0;
-        if (sscanf(Value.c_str(), "%lf", &max)!=1)
+        if (!mp4_Numbers(Field, Value, Numbers))
             return false;
+        double max=Numbers[0];
 
         if (!Simulate)
         {
@@ -2050,9 +2120,9 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
         if (Chunks->Global->moov_trak_FirstVideoIndex==(size_t)-1 || !Chunks->Global->moov_trak[Chunks->Global->moov_trak_FirstVideoIndex]->moov_trak_mdia_minf_stbl_stsd_xxxxVideo_Present)
             return false;
 
-        double max=0;
-        if (sscanf(Value.c_str(), "%lf", &max)!=1)
+        if (!mp4_Numbers(Field, Value, Numbers))
             return false;
+        double max=Numbers[0];
 
         if (!Simulate)
         {
@@ -2259,73 +2329,22 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
         if (Chunks->Global->moov_trak_FirstVideoIndex==(size_t)-1 || !Chunks->Global->moov_trak[Chunks->Global->moov_trak_FirstVideoIndex]->moov_trak_mdia_minf_stbl_stsd_xxxxVideo_Present)
             return false;
 
-        uint32_t Aperture_Width_Num=(uint32_t)-1, Aperture_Width_Den=1, Aperture_Height_Num=(uint32_t)-1, Aperture_Height_Den=1;
-        uint32_t Horizontal_Offset_Num=(uint32_t)-1, Horizontal_Offset_Den=1, Vertical_Offset_Num=(uint32_t)-1, Vertical_Offset_Den=1;
-
-        istringstream iss(Value);
-        iss >> Aperture_Width_Num;
-        if (!iss.good())
+        if (!mp4_Numbers(Field, Value, Numbers))
             return false;
-        if (iss.peek()==':')
-        {
-            iss.ignore();
-            iss >> Aperture_Width_Den;
-            if (!iss.good())
-                return false;
-        }
-        if (iss.peek()!=',')
-            return false;
-        iss.ignore();
-        iss >> Aperture_Height_Num;
-        if (!iss.good())
-            return false;
-        if (iss.peek()==':')
-        {
-            iss.ignore();
-            iss >> Aperture_Height_Den;
-            if (!iss.good())
-                return false;
-        }
-        if (iss.peek()!=',')
-            return false;
-        iss.ignore();
-        iss >> Horizontal_Offset_Num;
-        if (!iss.good())
-            return false;
-        if (iss.peek()==':')
-        {
-            iss.ignore();
-            iss >> Horizontal_Offset_Den;
-            if (!iss.good())
-                return false;
-        }
-        if (iss.peek()!=',')
-            return false;
-        iss.ignore();
-        iss >> Vertical_Offset_Num;
-        if (iss.fail())
-            return false;
-        if (iss.peek()==':')
-        {
-            iss.ignore();
-            iss >> Vertical_Offset_Den;
-            if (iss.fail())
-                return false;
-        }
 
         if (!Simulate)
         {
             if (!Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_clap.count(Chunks->Global->moov_trak_FirstVideoIndex))
                 Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_clap[Chunks->Global->moov_trak_FirstVideoIndex]=new mp4_Base::global::block_moov_trak_mdia_minf_stbl_stsd_xxxx_clap();
 
-            Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_clap[Chunks->Global->moov_trak_FirstVideoIndex]->Aperture_Width_Num=Aperture_Width_Num;
-            Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_clap[Chunks->Global->moov_trak_FirstVideoIndex]->Aperture_Width_Den=Aperture_Width_Den;
-            Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_clap[Chunks->Global->moov_trak_FirstVideoIndex]->Aperture_Height_Num=Aperture_Height_Num;
-            Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_clap[Chunks->Global->moov_trak_FirstVideoIndex]->Aperture_Height_Den=Aperture_Height_Den;
-            Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_clap[Chunks->Global->moov_trak_FirstVideoIndex]->Horizontal_Offset_Num=Horizontal_Offset_Num;
-            Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_clap[Chunks->Global->moov_trak_FirstVideoIndex]->Horizontal_Offset_Den=Horizontal_Offset_Den;
-            Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_clap[Chunks->Global->moov_trak_FirstVideoIndex]->Vertical_Offset_Num=Vertical_Offset_Num;
-            Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_clap[Chunks->Global->moov_trak_FirstVideoIndex]->Vertical_Offset_Den=Vertical_Offset_Den;
+            Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_clap[Chunks->Global->moov_trak_FirstVideoIndex]->Aperture_Width_Num=(uint32_t)Numbers[0];
+            Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_clap[Chunks->Global->moov_trak_FirstVideoIndex]->Aperture_Width_Den=(uint32_t)Numbers[1];
+            Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_clap[Chunks->Global->moov_trak_FirstVideoIndex]->Aperture_Height_Num=(uint32_t)Numbers[2];
+            Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_clap[Chunks->Global->moov_trak_FirstVideoIndex]->Aperture_Height_Den=(uint32_t)Numbers[3];
+            Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_clap[Chunks->Global->moov_trak_FirstVideoIndex]->Horizontal_Offset_Num=(uint32_t)(int64_t)Numbers[4];
+            Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_clap[Chunks->Global->moov_trak_FirstVideoIndex]->Horizontal_Offset_Den=(uint32_t)Numbers[5];
+            Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_clap[Chunks->Global->moov_trak_FirstVideoIndex]->Vertical_Offset_Num=(uint32_t)(int64_t)Numbers[6];
+            Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_clap[Chunks->Global->moov_trak_FirstVideoIndex]->Vertical_Offset_Den=(uint32_t)Numbers[7];
             Chunks->Global->moov_trak_mdia_minf_stbl_stsd_xxxx_clap_Modified=true;
         }
         return true;
@@ -2840,9 +2859,9 @@ bool mp4_Handler::Set(const string &Field, const string &Value, bool Simulate)
             !Chunks->Global->moov_trak_tkhd.count(Chunks->Global->moov_trak_FirstVideoIndex))
             return false; // TODO: Error mesg
 
-        double wScale=0;
-        if (sscanf(Value.c_str(), "%lf", &wScale)!=1)
+        if (!mp4_Numbers(Field, Value, Numbers))
             return false;
+        double wScale=Numbers[0];
 
         if (!Simulate)
         {

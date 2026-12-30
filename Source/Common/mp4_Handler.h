@@ -107,6 +107,8 @@ private:
 // Helpers
 //***************************************************************************
 
+bool mp4_Numbers (const string &Field, const string &Value, vector<double> &Numbers);
+
 string mp4_chan_ChannelDescription (uint32_t ChannelLabel);
 bool mp4_chan_ChannelCodes (string ChannelLabels, vector<uint32_t> &Codes, bool& Ignore, bool& Delete);
 

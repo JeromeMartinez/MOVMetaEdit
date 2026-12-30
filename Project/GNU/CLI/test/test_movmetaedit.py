@@ -50,7 +50,7 @@ def full_atom(code, *content, version=0, flags=0):
 
 
 def fixed(value):
-    return struct.pack(">i", round(value * 0x10000))
+    return struct.pack(">I", round(value * 0x10000) & 0xFFFFFFFF)
 
 
 # Extensions of a video description
@@ -407,6 +407,30 @@ class CommandLine(TestCase):
             with self.subTest(option=option, value=value):
                 self.check_refused(option, value)
 
+    def test_out_of_range_value(self):
+        # Last bits of the value were written, and text after the value was ignored
+        primaries = text(PRIMARIES[:7])
+        for option, *values in (
+                ("--par", "0:1", "1:0", "-1:1", "4294967296:1", "9:10x", "9:10:1", "1.5:1"),
+                ("-w", "32768", "-32769", "nan", "inf", "0.9x"),
+                ("--clean", "65536x1", "1x65536", "-1x1", "720x576x"),
+                ("--prod", "65536x1"), ("--pixels", "65536x1"),
+                ("--stsd-video-version", "-1", "65536", "1x"),
+                ("--temporal-quality", "-1", "4294967296", "1.5"),
+                ("--field", "256,1", "1,256", "-1,1", "1,1,"),
+                ("--color", "65536,1,1", "1,1,-1", "1,1,1,1"), ("--gamma", "65536", "-1", "2.2x"),
+                ("--aperture", "-1,1,0,0", "1,4294967296,0,0", "1:0,1,0,0", "1,1,0,0:-1",
+                 "1,1,-2147483649,0", "1,1,0,0,", "1:1:1,1,0,0"),
+                ("--display-primaries", primaries + ",1.4", primaries + ",-0.1", primaries + ",0,0"),
+                ("--luminance", "429496.8,1", "1,-1", "1,1,"),
+                ("--maximum-content-light-level", "65536", "-1", "1x"),
+                ("--maximum-frame-average-light-level", "65536", "-1", "1x"),
+                ("--from-id", "-1", "7x")):
+            for value in values:
+                with self.subTest(option=option, value=value):
+                    self.check_refused(option, value)
+                    self.assertIn("value %s, it must be" % value, self.output)
+
     def test_core_and_adid(self):
         self.check_refused("-p", "9:10", "--adid", "ABCD1234000H")
 
@@ -618,11 +642,13 @@ class Fields(TestCase):
 
     def test_par(self):
         self.check_extension("PAR", "--par", "--par-delete", pasp, (1, 1),
-                             ("9:10", (9, 10), "9:10"), ("1000:1001", (1000, 1001), "1000:1001"))
+                             ("9:10", (9, 10), "9:10"), ("1000:1001", (1000, 1001), "1000:1001"),
+                             ("1:4294967295", (1, 0xFFFFFFFF), "1:4294967295"))
 
     def test_color(self):
         self.check_extension("Color", "--color", "--color-delete", colr, (6, 1, 6),
-                             ("9,16,9", (9, 16, 9), "9,16,9"))
+                             ("9,16,9", (9, 16, 9), "9,16,9"),
+                             ("0,65535,0", (0, 65535, 0), "0,65535,0"))
 
     def test_field(self):
         self.check_extension("Field", "--field", "--field-delete", fiel, (1, 0),
@@ -630,14 +656,18 @@ class Fields(TestCase):
 
     def test_gamma(self):
         self.check_extension("Gamma", "--gamma", "--gamma-delete", gama, (1.8,),
-                             ("2.2", (144179 / 65536,), "2.200"), ("0", (0,), "0.000"))
+                             ("2.2", (144179 / 65536,), "2.200"), ("0", (0,), "0.000"),
+                             ("65535.5", (65535.5,), "65535.500"))
 
     def test_aperture(self):
         self.check_extension("Aperture", "--aperture", "--aperture-delete", clap,
                              (1, 1, 1, 1, 0, 1, 0, 1),
                              ("704,480,0,0", (704, 1, 480, 1, 0, 1, 0, 1), "704,480,0,0"),
                              ("7040:10,480:1,1:2,3:4", (7040, 10, 480, 1, 1, 2, 3, 4),
-                              "7040:10,480,1:2,3:4"))
+                              "7040:10,480,1:2,3:4"),
+                             ("4294967295,1:4294967295,0,0",
+                              (0xFFFFFFFF, 1, 1, 0xFFFFFFFF, 0, 1, 0, 1),
+                              "4294967295,1:4294967295,0,0"))
 
     def test_mastering_display(self):
         def content(*extension):
@@ -651,6 +681,10 @@ class Fields(TestCase):
             self.assertEqual((row["Luminance"], row["Luminance M"]), ("1000.0000,0.0050", "Y"))
         self.check(self.read(), ["--luminance", "0.01,4000"],
                    content(mdcv(PRIMARIES, (4000, 0.01))))
+        self.check(self.read(), ["--mdcv-delete"], content())
+        self.check(self.read(), ["--display-primaries", "0,0,0,0,0,0,0,1.3107", "--luminance",
+                                 "429496.7295,0"],
+                   content(mdcv((0,) * 7 + (1.3107,), (429496.7295, 0))))
         self.check(self.read(), ["--mdcv-delete"], content())
         # Luminance is unknown if only the primaries are provided
         self.check(content(), ["--display-primaries", text(PRIMARIES)],
@@ -669,6 +703,8 @@ class Fields(TestCase):
                           content(1000, 400))
         self.assertEqual((row["Max frame avg. light lev."], row["Max frame avg. light lev. M"]),
                          ("400.0000", "Y"))
+        self.check(content(1000, 400), ["--maximum-content-light-level", "65535"],
+                   content(65535, 400))
         self.check(content(1000, 400), ["--clli-delete"], content())
 
     def test_mastering_display_and_light_levels_deletion(self):
@@ -694,14 +730,15 @@ class Fields(TestCase):
                           content(clef=(640, 480), prof=(720, 480), enof=(720, 486.5)))
         self.assertEqual([(row[c], row[c + " M"]) for c in ("Clean Ap.", "Prod Ap.", "Enc. Ap.")],
                          [("640x480", "Y"), ("720x480", "Y"), ("720x486.5", "Y")])
-        self.check(self.read(), ["--clean", "1x2"],
-                   content(clef=(1, 2), prof=(720, 480), enof=(720, 486.5)))
-        self.check(self.read(), ["--prod-delete"], content(clef=(1, 2), enof=(720, 486.5)))
+        self.check(self.read(), ["--clean", "65535.5x2"],
+                   content(clef=(65535.5, 2), prof=(720, 480), enof=(720, 486.5)))
+        self.check(self.read(), ["--prod-delete"], content(clef=(65535.5, 2), enof=(720, 486.5)))
         self.check(self.read(), ["--clean-delete", "--pixels-delete"], content())
 
     def test_width_scale(self):
         for version in 0, 1:
-            for before, value in (1, 0.9), (1, -0.9), (-1, 1.5), (0, 1), (0.9, 0):
+            for before, value in ((1, 0.9), (1, -0.9), (-1, 1.5), (0, 1), (0.9, 0), (1, -32768),
+                                  (1, 32767.5)):
                 with self.subTest(version=version, before=before, value=value):
                     row, = self.check(
                         mdat_first(video(header=tkhd(wscale=before, version=version)), audio()),

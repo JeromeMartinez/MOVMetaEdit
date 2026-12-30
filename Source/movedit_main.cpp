@@ -85,6 +85,7 @@ int main(int argc, char* argv[])
     bool AdID_Requested=false;
 
     // Parse arguments
+    vector<double> Numbers;
     for (int argp = 1; argp < argc; ++argp)
     {
         if (Ztring(argv[argp]) == __T("-h")
@@ -113,11 +114,9 @@ int main(int argc, char* argv[])
          && (Ztring(argv[argp]) == __T("--clean")
           || Ztring(argv[argp]) == __T("-clean")))
         {
-
-            double w=0, h=0;
-            if (sscanf(argv[argp + 1], "%lfx%lf", &w, &h)!=2)
+            if (!mp4_Numbers("clef", argv[argp + 1], Numbers))
             {
-                cout << "Can not understand clean aperture value " << argv[argp] << ", it must be in WxH format" << endl;
+                cout << "Can not understand clean aperture value " << argv[argp + 1] << ", it must be in WxH format" << endl;
                 return ReturnValue_ERROR;
             }
             clef_Delete=false;
@@ -135,11 +134,9 @@ int main(int argc, char* argv[])
          && (Ztring(argv[argp]) == __T("--prod")
           || Ztring(argv[argp]) == __T("-prod")))
         {
-
-            double w=0, h=0;
-            if (sscanf(argv[argp + 1], "%lfx%lf", &w, &h)!=2)
+            if (!mp4_Numbers("prof", argv[argp + 1], Numbers))
             {
-                cout << "Can not understand production aperture value " << argv[argp] << ", it must be in WxH format" << endl;
+                cout << "Can not understand production aperture value " << argv[argp + 1] << ", it must be in WxH format" << endl;
                 return ReturnValue_ERROR;
             }
             prof_Delete=false;
@@ -156,11 +153,9 @@ int main(int argc, char* argv[])
          && (Ztring(argv[argp]) == __T("--pixels")
           || Ztring(argv[argp]) == __T("-pixels")))
         {
-
-            double w=0, h=0;
-            if (sscanf(argv[argp + 1], "%lfx%lf", &w, &h)!=2)
+            if (!mp4_Numbers("enof", argv[argp + 1], Numbers))
             {
-                cout << "Can not understand encoded pixels dimension value " << argv[argp] << ", it must be in WxH format" << endl;
+                cout << "Can not understand encoded pixels dimension value " << argv[argp + 1] << ", it must be in WxH format" << endl;
                 return ReturnValue_ERROR;
             }
             enof_Delete=false;
@@ -177,10 +172,9 @@ int main(int argc, char* argv[])
          && (Ztring(argv[argp]) == __T("--stsd-video-version")
           || Ztring(argv[argp]) == __T("-stsd-video-version")))
         {
-            uint16_t v=0;
-            if (sscanf(argv[argp + 1], "%hu", &v)!=1 || v>3)
+            if (!mp4_Numbers("stsd_xxxxvideo_version", argv[argp + 1], Numbers))
             {
-                cout << "Can not understand version handling value " << argv[argp] << ", it must be an integer between 0 and 3" << endl;
+                cout << "Can not understand version handling value " << argv[argp + 1] << ", it must be an integer between 0 and 3" << endl;
                 return ReturnValue_ERROR;
             }
             stsd_xxxxvideo_version_New=argv[argp + 1];
@@ -191,10 +185,9 @@ int main(int argc, char* argv[])
          && (Ztring(argv[argp]) == __T("--temporal-quality")
           || Ztring(argv[argp]) == __T("-temporal-quality")))
         {
-            uint32_t q=0;
-            if (sscanf(argv[argp + 1], "%u", &q)!=1)
+            if (!mp4_Numbers("temporal_quality", argv[argp + 1], Numbers))
             {
-                cout << "Can not understand temporal quality handling value " << argv[argp] << ", it must be a 32 bits integer value" << endl;
+                cout << "Can not understand temporal quality handling value " << argv[argp + 1] << ", it must be a 32 bits integer value" << endl;
                 return ReturnValue_ERROR;
             }
             temporal_quality_New=argv[argp + 1];
@@ -205,11 +198,9 @@ int main(int argc, char* argv[])
          && (Ztring(argv[argp]) == __T("--field")
           || Ztring(argv[argp]) == __T("-field")))
         {
-
-            uint16_t f=0, d=0;
-            if (sscanf(argv[argp + 1], "%hu,%hu", &f, &d)!=2)
+            if (!mp4_Numbers("fiel", argv[argp + 1], Numbers))
             {
-                cout << "Can not understand field handling value " << argv[argp] << ", it must be in fields,detail format" << endl;
+                cout << "Can not understand field handling value " << argv[argp + 1] << ", it must be in fields,detail format" << endl;
                 return ReturnValue_ERROR;
             }
             fiel_Delete=false;
@@ -226,11 +217,9 @@ int main(int argc, char* argv[])
          && (Ztring(argv[argp]) == __T("--color")
           || Ztring(argv[argp]) == __T("-color")))
         {
-
-            uint16_t p=0, t=0, m=0;
-            if (sscanf(argv[argp + 1], "%hu,%hu,%hu", &p, &t, &m)!=3)
+            if (!mp4_Numbers("colr", argv[argp + 1], Numbers))
             {
-                cout << "Can not understand color parameter value " << argv[argp] << ", it must be in primaries,transfer,matrix format" << endl;
+                cout << "Can not understand color parameter value " << argv[argp + 1] << ", it must be in primaries,transfer,matrix format" << endl;
                 return ReturnValue_ERROR;
             }
             colr_Delete=false;
@@ -247,10 +236,9 @@ int main(int argc, char* argv[])
          && (Ztring(argv[argp]) == __T("--gamma")
           || Ztring(argv[argp]) == __T("-gamma")))
         {
-            double g=0;
-            if (sscanf(argv[argp + 1], "%lf", &g)!=1)
+            if (!mp4_Numbers("gama", argv[argp + 1], Numbers))
             {
-                cout << "Can not understand gamma value " << argv[argp] << ", it must be a real number" << endl;
+                cout << "Can not understand gamma value " << argv[argp + 1] << ", it must be a real number" << endl;
                 return ReturnValue_ERROR;
             }
             gama_Delete=false;
@@ -268,10 +256,9 @@ int main(int argc, char* argv[])
           || Ztring(argv[argp]) == __T("-par")
           || Ztring(argv[argp]) == __T("--par")))
         {
-            uint32_t h=0, v=0;
-            if (sscanf(argv[argp + 1], "%u:%u", &h, &v)!=2)
+            if (!mp4_Numbers("pasp", argv[argp + 1], Numbers))
             {
-                cout << "Can not understand PAR value " << argv[argp] << ", it must be a integer:integer value (e.g. '9:10')" << endl;
+                cout << "Can not understand PAR value " << argv[argp + 1] << ", it must be a integer:integer value (e.g. '9:10')" << endl;
                 return ReturnValue_ERROR;
             }
             pasp_Delete=false;
@@ -288,62 +275,9 @@ int main(int argc, char* argv[])
          && (Ztring(argv[argp]) == __T("-aperture")
           || Ztring(argv[argp]) == __T("--aperture")))
         {
-            bool Ok=true;
-            uint32_t  Val=0;
-            istringstream iss(argv[argp + 1]);
-            iss >> Val;
-            if (!iss.good())
-                Ok=false;
-            if (iss.peek()==':')
+            if (!mp4_Numbers("clap", argv[argp + 1], Numbers))
             {
-                iss.ignore();
-                iss >> Val;
-                if (!iss.good())
-                    Ok=false;
-            }
-            if (iss.peek()!=',')
-                Ok=false;
-            iss.ignore();
-            iss >> Val;
-            if (!iss.good())
-                Ok=false;
-            if (iss.peek()==':')
-            {
-                iss.ignore();
-                iss >> Val;
-                if (!iss.good())
-                    Ok=false;
-            }
-            if (iss.peek()!=',')
-                Ok=false;
-            iss.ignore();
-            iss >> Val;
-            if (!iss.good())
-                Ok=false;
-            if (iss.peek()==':')
-            {
-                iss.ignore();
-                iss >> Val;
-                if (!iss.good())
-                    Ok=false;
-            }
-            if (iss.peek()!=',')
-                Ok=false;
-            iss.ignore();
-            iss >> Val;
-            if (iss.fail())
-                Ok=false;
-            if (iss.peek()==':')
-            {
-                iss.ignore();
-                iss >> Val;
-                if (iss.fail())
-                    Ok=false;
-            }
-
-            if (!Ok)
-            {
-                cout << "Can not understand clean aperture value " << argv[argp] << ", it must be in with:d,height:d,hOffset:d,vOffset:d format (':d' (denominator) are optionnal')" << endl;
+                cout << "Can not understand clean aperture value " << argv[argp + 1] << ", it must be in with:d,height:d,hOffset:d,vOffset:d format (':d' (denominator) are optionnal')" << endl;
                 return ReturnValue_ERROR;
             }
 
@@ -361,10 +295,9 @@ int main(int argc, char* argv[])
                 (Ztring(argv[argp]) == __T("-display-primaries") ||
                  Ztring(argv[argp]) == __T("--display-primaries")))
         {
-            double x1=0, y1=0, x2=0, y2=0, x3=0, y3=0, wp_x=0, wp_y=0;
-            if (sscanf(argv[argp + 1], "%lf,%lf,%lf,%lf,%lf,%lf,%lf,%lf", &x1, &y1, &x2, &y2, &x3, &y3, &wp_x, &wp_y)!=8)
+            if (!mp4_Numbers("display_primaries", argv[argp + 1], Numbers))
             {
-                cout << "Can not understand display primaries value " << argv[argp] << ", it must be in x,y,x,y,x,y,x,y format" << endl;
+                cout << "Can not understand display primaries value " << argv[argp + 1] << ", it must be in x,y,x,y,x,y,x,y format" << endl;
                 return ReturnValue_ERROR;
             }
             display_primaries_New=argv[argp + 1];
@@ -375,10 +308,9 @@ int main(int argc, char* argv[])
                 (Ztring(argv[argp]) == __T("-luminance") ||
                  Ztring(argv[argp]) == __T("--luminance")))
         {
-            double max=0, min=0;
-            if (sscanf(argv[argp + 1], "%lf,%lf", &max, &min)!=2)
+            if (!mp4_Numbers("luminance", argv[argp + 1], Numbers))
             {
-                cout << "Can not understand display luminance value " << argv[argp] << ", it must be in max,min format" << endl;
+                cout << "Can not understand display luminance value " << argv[argp + 1] << ", it must be in max,min format" << endl;
                 return ReturnValue_ERROR;
             }
             luminance_New=argv[argp + 1];
@@ -389,10 +321,9 @@ int main(int argc, char* argv[])
                 (Ztring(argv[argp]) == __T("-maximum-content-light-level") ||
                  Ztring(argv[argp]) == __T("--maximum-content-light-level")))
         {
-            double max=0;
-            if (sscanf(argv[argp + 1], "%lf", &max)!=1)
+            if (!mp4_Numbers("maximum_content_light_level", argv[argp + 1], Numbers))
             {
-                cout << "Can not understand maximum content light level value " << argv[argp] << ", it must be an integer number" << endl;
+                cout << "Can not understand maximum content light level value " << argv[argp + 1] << ", it must be an integer number" << endl;
                 return ReturnValue_ERROR;
             }
             maximum_content_light_level_New=argv[argp + 1];
@@ -403,10 +334,9 @@ int main(int argc, char* argv[])
                 (Ztring(argv[argp]) == __T("-maximum-frame-average-light-level") ||
                  Ztring(argv[argp]) == __T("--maximum-frame-average-light-level")))
         {
-            double max=0;
-            if (sscanf(argv[argp + 1], "%lf", &max)!=1)
+            if (!mp4_Numbers("maximum_frame_average_light_level", argv[argp + 1], Numbers))
             {
-                cout << "Can not understand maximum frame average light level value " << argv[argp] << ", it must be an integer number" << endl;
+                cout << "Can not understand maximum frame average light level value " << argv[argp + 1] << ", it must be an integer number" << endl;
                 return ReturnValue_ERROR;
             }
             maximum_frame_average_light_level_New=argv[argp + 1];
@@ -455,13 +385,12 @@ int main(int argc, char* argv[])
                 (Ztring(argv[argp]) == __T("-from-id") ||
                  Ztring(argv[argp]) == __T("--from-id")))
         {
-            size_t id=0;
-            if (sscanf(argv[argp + 1], "%lu", &id)!=1)
+            if (!mp4_Numbers("hdr_data_from_xml_id", argv[argp + 1], Numbers))
             {
-                cout << "Can not understand from id value " << argv[argp] << ", it must be an integer number" << endl;
+                cout << "Can not understand from id value " << argv[argp + 1] << ", it must be an integer number" << endl;
                 return ReturnValue_ERROR;
             }
-            hdr_data_from_xml_Id=id;
+            hdr_data_from_xml_Id=(size_t)Numbers[0];
             argp++;
         }
         else if ((Ztring(argv[argp]) == __T("-mdcv-delete")
@@ -513,7 +442,7 @@ int main(int argc, char* argv[])
 
             if (!Ok)
             {
-                cout << "Can not understand languages label value " << argv[argp] << ", it must be in [trackIndex=]code[,[trackIndex=]code...] format" << endl;
+                cout << "Can not understand languages label value " << argv[argp + 1] << ", it must be in [trackIndex=]code[,[trackIndex=]code...] format" << endl;
                 return ReturnValue_ERROR;
             }
             argp++;
@@ -609,7 +538,7 @@ int main(int argc, char* argv[])
 
             if (!Ok)
             {
-                cout << "Can not understand channels label value " << argv[argp] << ", it must be in [trackIndex=]code[+code][,[trackIndex=]code[+code]...] format" << endl;
+                cout << "Can not understand channels label value " << argv[argp + 1] << ", it must be in [trackIndex=]code[+code][,[trackIndex=]code[+code]...] format" << endl;
                 return ReturnValue_ERROR;
             }
 
@@ -655,7 +584,7 @@ int main(int argc, char* argv[])
 
             if (!Ok)
             {
-                cout << "Can not understand channels-layout label value " << argv[argp] << ", it must be in [trackIndex=]layout[,[trackIndex=]layout...] format" << endl;
+                cout << "Can not understand channels-layout label value " << argv[argp + 1] << ", it must be in [trackIndex=]layout[,[trackIndex=]layout...] format" << endl;
                 return ReturnValue_ERROR;
             }
 
@@ -673,10 +602,9 @@ int main(int argc, char* argv[])
           || Ztring(argv[argp]) == __T("-width-scale")
           || Ztring(argv[argp]) == __T("-w")))
         {
-            double w=0;
-            if (sscanf(argv[argp + 1], "%lf", &w)!=1)
+            if (!mp4_Numbers("wscale", argv[argp + 1], Numbers))
             {
-                cout << "Can not understand width scale value " << argv[argp] << ", it must be a real number" << endl;
+                cout << "Can not understand width scale value " << argv[argp + 1] << ", it must be a real number" << endl;
                 return ReturnValue_ERROR;
             }
             wscale_New=argv[argp + 1];
