@@ -1057,7 +1057,8 @@ class Timecode(TestCase):
         self.check_timecode("01:02:03:04", (0,), (3723 * FRAME_RATE + 4,))
 
     def created(self, id=3, timescale=FRAME_RATE * 1000, duration=10000, frames=FRAME_RATE,
-                rate=(FRAME_RATE * 1000, 1000), flags=0, header=None, edits=None):
+                rate=(FRAME_RATE * 1000, 1000), flags=0, header=None, edits=None,
+                offset=len(FTYP + MDAT)):
         """Timecode track created by the tool"""
         gmhd = atom(
             b"gmhd", full_atom(b"gmin", struct.pack(">6H", 64, 32768, 32768, 32768, 0, 0)),
@@ -1067,8 +1068,7 @@ class Timecode(TestCase):
         minf = atom(b"minf", gmhd, hdlr(b"dhlr", b"url ", b"DataHandler"),
                     atom(b"dinf", full_atom(b"dref", struct.pack(">I", 1),
                                             full_atom(b"url ", flags=1))),
-                    stbl(stsd(tmcd(flags, *rate, frames)), 1, duration, 4,
-                         len(FTYP) + 8 + len(MEDIA)))
+                    stbl(stsd(tmcd(flags, *rate, frames)), 1, duration, 4, offset))
         return atom(b"trak", header or tkhd(id, 0, 0, flags=2, dates=(0, 0)),
                     atom(b"edts", edits or elst((10000, 0, 1))),
                     atom(b"mdia", mdhd(timescale=timescale, duration=duration, dates=(0, 0)),
@@ -1084,6 +1084,27 @@ class Timecode(TestCase):
 
     def test_create(self):
         self.check_created("01:00:00:00", 90000, self.created())
+
+    def test_create_and_header_of_mdat(self):
+        # The size of the header was guessed from the previous bytes, "mdat" became "mdax" if 1
+        args = "--timecode", "01:00:00:00"
+        media = MEDIA + struct.pack(">I", 90000)
+        for start, large in ((FTYP, True),
+                             (atom(b"ftyp", b"mp42", struct.pack(">I", 1), b"mp42"), False)):
+            with self.subTest(large=large):
+                mdat = start + atom(b"mdat", MEDIA, large=large)
+                self.check(
+                    mdat + moov(video(), audio()), args,
+                    start + atom(b"mdat", media, large=large) + moov(
+                        video(tail=[tref(3)]), audio(), self.created(offset=len(mdat)),
+                        header=mvhd(4)))
+        # The end of the created track, 1 chunk and its offset, is just before mdat
+        before = video(), audio()
+        padding = free(len(self.created()) + len(tref(3)))
+        self.check(moov_first(padding, *before), args, moov_first(
+            b"", video(tail=[tref(3)]), audio(),
+            self.created(offset=len(moov_first(padding, *before))), header=mvhd(4))[:-len(MDAT)]
+            + atom(b"mdat", media))
 
     def test_id_of_created_track(self):
         # Was the count of tracks + 1, so maybe the ID of another track, and mvhd was not updated

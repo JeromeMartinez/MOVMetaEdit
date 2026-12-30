@@ -175,6 +175,7 @@ public:
         {
             int64u          File_Offset_Begin;
             int64u          File_Offset_End; //Excluded
+            int8u           Header_Size; //8 with a 32-bit size, 16 with a 64-bit size
             size_t          Count;
 
             int32u          Position;
@@ -184,6 +185,7 @@ public:
             {
                 File_Offset_Begin=(int64u)-1;
                 File_Offset_End=0;
+                Header_Size=0;
                 Count=0;
                 Position=0;
                 Position_Offset=(int64u)-1;

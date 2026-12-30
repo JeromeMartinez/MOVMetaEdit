@@ -487,17 +487,8 @@ void mp4_Base::Write ()
 
             // mdat content starts after either 8-byte header (32-bit size) or
             // 16-byte header (64-bit size). We patch the corresponding size field.
-            bool Is64bitSize=false;
-            if (Global->mdat->File_Offset_Begin>=16)
-            {
-                size_t Size32_Offset=(size_t)(Global->mdat->File_Offset_Begin-16);
-                if (Global->Out_Buffer_Begin.Size>=Size32_Offset+4
-                 && BigEndian2int32u(Global->Out_Buffer_Begin.Data+Size32_Offset)==1)
-                    Is64bitSize=true;
-            }
-
             size_t Size_Offset=(size_t)(Global->mdat->File_Offset_Begin-8);
-            if (Is64bitSize)
+            if (Global->mdat->Header_Size==16)
             {
                 if (Global->Out_Buffer_Begin.Size<Size_Offset+8)
                     throw exception_write("Can not update mdat size, file may be CORRUPTED");
