@@ -64,6 +64,12 @@ bool atom::Parse()
         }
         TotalSize = BigEndian2int64u(Header);
         HeaderSize = 16;
+        if (TotalSize < 16 || TotalSize > ((uint64_t)-1) / 4) // Second test is for avoiding overflows when offsets are computed
+        {
+            cout << " Error while analyzing atom header" << endl;
+            IsOk = false;
+            return false;
+        }
     }
     else if (TotalSize < 8)
     {
