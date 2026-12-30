@@ -11,6 +11,7 @@
 #include <QtEndian>
 #include <QAbstractButton>
 #include <QDesktopServices>
+#include <QFileDialog>
 #include <QMessageBox>
 
 #include "core.h"
@@ -1290,6 +1291,26 @@ private slots:
         QVERIFY(QDir::setCurrent(Current));
         QCOMPARE(Names(*Window.findChild<TechTableWidget*>()), Files);
         QCOMPARE(Names(*Window.findChild<TableWidget*>()), Files);
+    }
+
+    //---------------------------------------------------------------------------
+    void Open_Dialog()
+    {
+        MainWindow Window;
+        QStringList Filters;
+        QTimer Timer;
+        connect(&Timer, &QTimer::timeout, [&]()
+        {
+            if (QFileDialog* Dialog = qobject_cast<QFileDialog*>(QApplication::activeModalWidget()))
+            {
+                Filters = Dialog->nameFilters();
+                Dialog->close();
+            }
+        });
+        Timer.start(0);
+        Window.findChild<QAction*>("Menu_File_Open_Files")->trigger();
+        QCOMPARE(Filters.size(), 2);
+        QVERIFY2(Filters[0].contains("*.mov") && Filters[0].contains("*.mp4"), qPrintable(Filters[0]));
     }
 
     //---------------------------------------------------------------------------

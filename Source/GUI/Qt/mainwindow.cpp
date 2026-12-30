@@ -208,7 +208,7 @@ void MainWindow::on_Menu_File_Open_Files_triggered()
     File_Names = QFileDialog::getOpenFileNames(this,
                  "Select one or more files to open",
                  "",
-                 "MOV files (*.mov);;All files (*.*)");
+                 "MOV and MP4 files (*.mov *.mp4);;All files (*.*)");
 
     if (File_Names.empty())
         return;
