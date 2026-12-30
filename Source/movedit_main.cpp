@@ -277,7 +277,7 @@ int main(int argc, char* argv[])
         {
             if (!mp4_Numbers("clap", argv[argp + 1], Numbers))
             {
-                cout << "Can not understand clean aperture value " << argv[argp + 1] << ", it must be in with:d,height:d,hOffset:d,vOffset:d format (':d' (denominator) are optionnal')" << endl;
+                cout << "Can not understand clean aperture value " << argv[argp + 1] << ", it must be in width:d,height:d,hOffset:d,vOffset:d format (':d' (denominators) are optional)" << endl;
                 return ReturnValue_ERROR;
             }
 

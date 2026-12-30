@@ -394,6 +394,21 @@ class CommandLine(TestCase):
                 self.assertEqual(self.run_cli("-p", "9:10", option), OK)
                 self.assertEqual(self.read(), mdat_first(video()))
 
+    def test_values_in_help(self):
+        # Some keywords and an example were refused
+        self.assertEqual(self.run_cli("--help-tech", names=()), OK)
+        keywords = re.findall(r"predefined keywords[^:]*:(.*?)\n *(?:MP4 style|\(WARNING)",
+                              self.output, re.S)
+        examples = re.findall(r"format, e\.g (.*)", self.output)
+        self.assertEqual((len(keywords), len(examples)), (3, 3))
+        for option, names, values in zip(("--languages", "--channels", "--channels-layout"),
+                                         keywords, examples):
+            names = re.sub(r"\(.*?\)|\.\.\.|\s", "", names).replace("-N", "-2")
+            for value in [names] + re.split(", | or ", values):
+                with self.subTest(option, value=value):
+                    self.write(mdat_first(video(), *[audio(id=2 + i) for i in range(120)]))
+                    self.assertEqual(self.run_cli(option, value), OK, self.output)
+
     def test_options(self):
         for option in "-p", "-par", "--par":
             with self.subTest(option):

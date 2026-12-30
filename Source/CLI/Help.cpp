@@ -39,7 +39,7 @@ ReturnValue Help()
     STRINGOUT(string("Usage: \" [options] FileNames [options]\"").insert(8, Program_Name));
     TEXTOUT("");
     TEXTOUT("This tool was developed for 2 specific purposes:");
-    TEXTOUT("- Modify the technical metadata)");
+    TEXTOUT("- Modify the technical metadata");
     TEXTOUT("- Inject or edit Ad-ID metadata");
     TEXTOUT("");
     TEXTOUT("Help:");
@@ -48,7 +48,7 @@ ReturnValue Help()
     TEXTOUT("  --help-tech");
     TEXTOUT("      Display help for modifications related to the technical metadata");
     TEXTOUT("  --help-adid");
-    TEXTOUT("      Display help for modifications related to Ad-iD");
+    TEXTOUT("      Display help for modifications related to Ad-ID");
     TEXTOUT("  --version");
     TEXTOUT("      Display version and exit");
     TEXTOUT("");
@@ -68,9 +68,9 @@ ReturnValue Help_AdID(bool WithExamples)
     TEXTOUT("  --adid VALUE");
     TEXTOUT("      Add or modify an Universal Ad ID with the specified VALUE");
     TEXTOUT("      Use VALUE of \"auto\" for filling automatically from the file name");
-    TEXTOUT("      (e.g. 11-12 alphanumeric characters for \"ad-id.org\" registry )");
+    TEXTOUT("      (e.g. 11-12 alphanumeric characters for \"ad-id.org\" registry)");
     TEXTOUT("  --adid-registry VALUE");
-    TEXTOUT("      Id-iD is stored with the specified VALUE as registry");
+    TEXTOUT("      Ad-ID is stored with the specified VALUE as registry");
     TEXTOUT("      (default is \"ad-id.org\")");
     TEXTOUT("  --simulate, -s");
     TEXTOUT("      Do not modify file (only display of potential modifications)");
@@ -129,8 +129,8 @@ ReturnValue Help_Tech(bool WithExamples)
     TEXTOUT("      Delete the gamma atom");
     TEXTOUT("Options related to the clean aperture:");
     TEXTOUT("  --aperture VALUE");
-    TEXTOUT("      Modify the clean aperture to VALUE, \"with:d,height:d,hOffset:d,vOffset:d\" format");
-    TEXTOUT("      (':d' (denominator) are optionnal')");
+    TEXTOUT("      Modify the clean aperture to VALUE, \"width:d,height:d,hOffset:d,vOffset:d\" format");
+    TEXTOUT("      (':d' (denominators) are optional)");
     TEXTOUT("  --aperture-delete");
     TEXTOUT("      Delete the clean aperture atom");
     TEXTOUT("Options related to high dynamic range:");
@@ -138,7 +138,7 @@ ReturnValue Help_Tech(bool WithExamples)
     TEXTOUT("      Modify the display primaries and white-point to VALUE, \"rx,ry,gx,gy,bx,by,wpx,wpy\" format");
     TEXTOUT("  --luminance VALUE");
     TEXTOUT("      Modify the luminance to VALUE, \"max,min\" format");
-    TEXTOUT("      (display primaries must be already presents in file or specified in the command-line)");
+    TEXTOUT("      (display primaries must be already present in the file or specified in the command-line)");
     TEXTOUT("  --mdcv-delete");
     TEXTOUT("      Delete the mdcv atom (display primaries and luminance)");
     TEXTOUT("  --maximum-content-light-level VALUE");
@@ -150,7 +150,7 @@ ReturnValue Help_Tech(bool WithExamples)
     TEXTOUT("  --from FILE");
     TEXTOUT("      Read HDR values from DolbyLabsMDF XML");
     TEXTOUT("  --from-id VALUE");
-    TEXTOUT("      Read HDR values from the MasteringDisplay with the the specified ID in the XML");
+    TEXTOUT("      Read HDR values from the MasteringDisplay with the specified ID in the XML");
     TEXTOUT("Options related to the timecode track:");
     TEXTOUT("  --timecode VALUE");
     TEXTOUT("      Add or modify the timecode track of the first video track with the specified VALUE");
@@ -158,7 +158,7 @@ ReturnValue Help_Tech(bool WithExamples)
     TEXTOUT("      Alternative format: HH:MM:SS.FF (also used for drop frame)");
     TEXTOUT("      Examples: 00:00:00:00, 01:23:45:12, 01:00:00;00");
     TEXTOUT("  --timecode-delete");
-    TEXTOUT("      Remove the timecode track and all related references atoms");
+    TEXTOUT("      Remove the timecode track and all related reference atoms");
     TEXTOUT("");
     TEXTOUT("Options related to the media header atom:");
     TEXTOUT("  --language, --languages VALUE");
@@ -179,7 +179,7 @@ ReturnValue Help_Tech(bool WithExamples)
     TEXTOUT("      (WARNING existing channels descriptions for the track will be overwritten)");
     TEXTOUT("      (WARNING Setting channel labels will automatically set the layout to UseChannelDescriptions)");
     TEXTOUT("  --channels-layout VALUE");
-    TEXTOUT("      Modify the channels layout to VALUE for the specified track, \"[trackIndex=]layout[,[trackIndex=]layout...]\" format, e.g Mono, Stereo or 0=Stereo,1=MPEG_5_1_A");
+    TEXTOUT("      Modify the channels layout to VALUE for the specified track, \"[trackIndex=]layout[,[trackIndex=]layout...]\" format, e.g Mono, Stereo or 0=Stereo,1=MPEG_5.1A");
     TEXTOUT("      Layout can be numeric or any of these predefined keywords: UseChannelDescriptions, UseChannelBitmap, Mono, Stereo, StereoHeadphones, MatrixStereo, MidSide,");
     TEXTOUT("      XY, Binaural, Ambisonic_BFormat, Quadraphonic, Pentagonal, Hexagonal, Octagonal, Cube, MPEG_1.0, MPEG_2.0, MPEG_3.0A, MPEG_3.0B, MPEG_4.0A, MPEG_4.0B,");
     TEXTOUT("      MPEG_5.0A, MPEG_5.0B, MPEG_5.0C, MPEG_5.0D, MPEG_5.1A, MPEG_5.1B, MPEG_5.1C, MPEG_5.1D, MPEG_6.1A, MPEG_7.1A, MPEG_7.1B, MPEG_7.1C, Emagic_7.1, SMPTE_DTV,");
@@ -187,7 +187,7 @@ ReturnValue Help_Tech(bool WithExamples)
     TEXTOUT("      DVD_10, DVD_11, DVD_12, DVD_13, DVD_14, DVD_15, DVD_16, DVD_17, DVD_18, DVD_19, DVD_20, AudioUnit_4, AudioUnit_5, AudioUnit_6, AudioUnit_8, AudioUnit_5.0,");
     TEXTOUT("      AudioUnit_6.0, AudioUnit_7.0, AudioUnit_7.0Front, AudioUnit_5.1, AudioUnit_6.1, AudioUnit_7.1, AudioUnit_7.1Front, AAC_3.0, AAC_Quadraphonic, AAC_4.0,");
     TEXTOUT("      AAC_5.0, AAC_5.1, AAC_6.0, AAC_6.1, AAC_7.0, AAC_7.1, AAC_Octagonal, TMH_10.2std, TMH_10.2full, AC3_1.0.1, AC3_3.0, AC3_3.1, AC3_3.0.1, AC3_2.1.1, AC3_3.1.1,");
-    TEXTOUT("      DiscreteInOrder, Unknown");
+    TEXTOUT("      DiscreteInOrder-N, Unknown-N (N is the count of channels)");
     TEXTOUT("      (WARNING Setting the layout to any value other than UseChannelDescriptions will remove any existing channels descriptions for the track)");
     TEXTOUT("  --channels-delete");
     TEXTOUT("      Delete the channel atom in ALL audio tracks");
