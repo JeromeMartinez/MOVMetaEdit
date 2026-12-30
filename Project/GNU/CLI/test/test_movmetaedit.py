@@ -471,6 +471,28 @@ class Files(TestCase):
             self.write(mdat_first(video()), name)
         self.assertEqual(self.run_cli("-p", "9:10", names=names), OK, self.output)
 
+    def test_status_of_each_file(self):
+        # A field not modified in a file was displayed as not modified in the next files
+        names = ["a.mov", "b.mov", "c.mov"]
+        for name in names:
+            self.write(mdat_first(audio()) if name == "b.mov" else mdat_first(video(), audio()),
+                       name)
+        self.assertEqual(self.run_cli(
+            "--clean", "4x3", "--prod", "4x3", "--pixels", "4x3", "--stsd-video-version", "1",
+            "--temporal-quality", "2", "-p", "9:10", "--display-primaries", text(PRIMARIES),
+            "--luminance", "1,0", "--maximum-content-light-level", "1",
+            "--maximum-frame-average-light-level", "1", "-w", "0.9", "--field", "1,0",
+            "--color", "1,1,1", "--gamma", "2", "--aperture", "4,3,0,0", "--timecode",
+            "01:00:00:00", "--languages", "fr", names=names), ERROR, self.output)
+        for row, status in zip(self.rows(), "YNY"):
+            self.assertEqual({key[:-2]: value for key, value in row.items() if key[-2:] == " M"}, {
+                "Clean Ap.": status, "Prod Ap.": status, "Enc. Ap.": status,
+                "vid. version": status, "temp. quality": status, "PAR": status,
+                "Display Primaries": status, "Luminance": status, "Max content light lev.": status,
+                "Max frame avg. light lev.": status, "w-scale": status, "Field": status,
+                "Color": status, "Gamma": status, "Aperture": status, "TimeCode": status,
+                "Languages": "Y", "Channels": ""})
+
     def test_other_files(self):
         # Was deleted
         self.write(b"content", "test.mov.tmp")
@@ -825,16 +847,18 @@ class Audio(TestCase):
 
     def test_channels_replaced_or_deleted(self):
         before = self.content((0, [chan(STEREO)]), (0, [chan(0, 1, 2)]))
-        for args, tracks in (
-                (["--channels-delete"], ((), ())),
-                (["--channels", "Delete,Delete"], ((), ())),
-                (["--channels", "0=Delete"], ((), [chan(0, 1, 2)])),
-                (["--channels", "1=C"], ([chan(STEREO)], [chan(0, 3)])),
-                (["--channels-layout", "1=Mono"], ([chan(STEREO)], [chan(MONO)])),
+        for args, tracks, modified in (
+                (["--channels-delete"], ((), ()), ["Y", "Y"]),
+                (["--channels", "Delete,Delete"], ((), ()), ["Y", "Y"]),
+                (["--channels", "0=Delete"], ((), [chan(0, 1, 2)]), ["Y", ""]),
+                (["--channels", "1=C"], ([chan(STEREO)], [chan(0, 3)]), ["", "Y"]),
+                (["--channels-layout", "1=Mono"], ([chan(STEREO)], [chan(MONO)]), ["", "Y"]),
                 (["--channels-delete", "--channels-layout", "Mono"],
-                 ([chan(MONO)], [chan(0, 1, 2)]))):
+                 ([chan(MONO)], [chan(0, 1, 2)]), ["Y", ""])):
             with self.subTest(args):
-                self.check(before, args, self.content((0, tracks[0]), (0, tracks[1])))
+                row, = self.check(before, args, self.content((0, tracks[0]), (0, tracks[1])))
+                # Was N in case of deletion
+                self.assertEqual([row["Channels M"], row["Tracks"][0][3]], modified)
 
     def test_sound_descriptions(self):
         wave = atom(b"wave", bytes(12))

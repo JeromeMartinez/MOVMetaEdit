@@ -33,54 +33,36 @@ int main(int argc, char* argv[])
     bool     simulate=false;
     std::string clef_New=string();
     bool        clef_Delete=false;
-    bool        clef_OK=true;
     std::string prof_New=string();
     bool        prof_Delete=false;
-    bool        prof_OK=true;
     std::string enof_New=string();
     bool        enof_Delete=false;
-    bool        enof_OK=true;
     std::string stsd_xxxxvideo_version_New=string();
-    bool        stsd_xxxxvideo_version_OK=true;
     std::string temporal_quality_New=string();
-    bool        temporal_quality_OK=true;
     std::string fiel_New=string();
     bool        fiel_Delete=false;
-    bool        fiel_OK=true;
     std::string colr_New=string();
     bool        colr_Delete=false;
-    bool        colr_OK=true;
     std::string gama_New=string();
     bool        gama_Delete=false;
-    bool        gama_OK=true;
     std::string pasp_New=string();
     bool        pasp_Delete=false;
-    bool        pasp_OK=true;
     bool        mdcv_Delete=false;
     bool        clli_Delete=false;
     std::string clap_New=string();
     bool        clap_Delete=false;
-    bool        clap_OK=true;
     std::string tmcd_New=string();
     bool        tmcd_Delete=false;
-    bool        tmcd_OK=true;
     std::map<size_t, std::string> lang_New;
-    std::map<size_t, bool>        lang_OK;
     std::map<size_t, json>        chan_New;
-    std::map<size_t, bool>        chan_OK;
     bool        chan_Delete=false;
     std::string display_primaries_New=string();
-    bool        display_primaries_OK=true;
     std::string luminance_New=string();
-    bool        luminance_OK=true;
     std::string maximum_content_light_level_New=string();
-    bool        maximum_content_light_level_OK=true;
     std::string maximum_frame_average_light_level_New=string();
-    bool        maximum_frame_average_light_level_OK=true;
     std::string hdr_data_from_xml_New=string();
     size_t      hdr_data_from_xml_Id=(size_t)-1;
     std::string wscale_New=string();
-    bool        wscale_OK=true;
 
     ZtringList FileNames;
     AdID AdID_Content;
@@ -994,6 +976,27 @@ int main(int argc, char* argv[])
                 if (!H->Errors.str().empty())
                     OK = false;
             }
+
+            //Result of the modification of each field
+            bool clef_OK=true;
+            bool prof_OK=true;
+            bool enof_OK=true;
+            bool stsd_xxxxvideo_version_OK=true;
+            bool temporal_quality_OK=true;
+            bool fiel_OK=true;
+            bool colr_OK=true;
+            bool gama_OK=true;
+            bool pasp_OK=true;
+            bool clap_OK=true;
+            bool tmcd_OK=true;
+            std::map<size_t, bool> lang_OK;
+            std::map<size_t, bool> chan_OK;
+            bool display_primaries_OK=true;
+            bool luminance_OK=true;
+            bool maximum_content_light_level_OK=true;
+            bool maximum_frame_average_light_level_OK=true;
+            bool wscale_OK=true;
+
             if (OK)
             {
                 if (!clef_New.empty())
@@ -1331,7 +1334,7 @@ int main(int argc, char* argv[])
 
                         if (Current.size() < 25)
                             Current.insert(0, 25 - Current.size(), ' ');
-                        chans.push_back(Current + "|" + ((chan_New.find(Track)!=chan_New.end() || chan_Delete) ? ((OK && chan_OK.find(Track)!=chan_OK.end() && chan_OK[Track]) ? "Y" : "N") : " ") + "|");
+                        chans.push_back(Current + "|" + ((chan_New.find(Track)!=chan_New.end() || chan_Delete) ? ((OK && (chan_Delete || (chan_OK.find(Track)!=chan_OK.end() && chan_OK[Track]))) ? "Y" : "N") : " ") + "|");
                     }
                 }
             }
