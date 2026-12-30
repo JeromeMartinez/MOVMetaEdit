@@ -1021,6 +1021,39 @@ private slots:
         QCOMPARE(Names(*Window.findChild<TechTableWidget*>()), Files);
         QCOMPARE(Names(*Window.findChild<TableWidget*>()), Files);
     }
+
+    //---------------------------------------------------------------------------
+    // At the position of the mouse
+    void Context_Menu()
+    {
+        const QString File = Write("test.mov");
+        MainWindow Window;
+        Window.show();
+        Drop(Window, QStringList() << File);
+        const char* const Actions[] = { "Menu_View_AdId", "Menu_View_Technical" };
+        for (int Pos = 0; Pos < 2; Pos++)
+        {
+            Window.findChild<QAction*>(Actions[Pos])->trigger();
+            QTableWidget* Table = Pos ? (QTableWidget*)Window.findChild<TechTableWidget*>() : (QTableWidget*)Window.findChild<TableWidget*>();
+            QVERIFY(Table->isVisible());
+
+            QPoint Menu_Pos;
+            QTimer Menu_Timer;
+            connect(&Menu_Timer, &QTimer::timeout, [&]()
+            {
+                if (QWidget* Menu = QApplication::activePopupWidget())
+                {
+                    Menu_Pos = Menu->pos();
+                    Menu->close();
+                }
+            });
+            Menu_Timer.start(0);
+            const QPoint Mouse(30, 40), Mouse_Global = Table->viewport()->mapToGlobal(Mouse);
+            QContextMenuEvent Event(QContextMenuEvent::Mouse, Mouse, Mouse_Global);
+            QCoreApplication::sendEvent(Table->viewport(), &Event);
+            QCOMPARE(Menu_Pos, Mouse_Global);
+        }
+    }
 };
 
 //***************************************************************************

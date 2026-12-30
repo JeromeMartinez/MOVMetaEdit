@@ -440,9 +440,9 @@ void MainWindow::on_Menu_New_Version_triggered()
 void MainWindow::Show_Context_Menu(const QPoint& Pos)
 {
     if (Ui->StackedWidget->currentIndex()==0) //TODO: use enum
-        Context_Menu->exec(Ui->Tech_Table_Widget->mapToGlobal(Pos));
+        Context_Menu->exec(Ui->Tech_Table_Widget->viewport()->mapToGlobal(Pos));
     else if (Ui->StackedWidget->currentIndex()==1) //TODO: use enum
-        Context_Menu->exec(Ui->Table_Widget->mapToGlobal(Pos));
+        Context_Menu->exec(Ui->Table_Widget->viewport()->mapToGlobal(Pos));
 }
 
 //---------------------------------------------------------------------------
