@@ -1189,6 +1189,7 @@ int main(int argc, char* argv[])
              cout << tmcd << "|" << ((!tmcd_New.empty() || tmcd_Delete) ? ((OK && tmcd_OK) ? "Y" : "N") : " ") << "|";
             vector<string>langs;
             string lang = H->Get("lang");
+            if (!lang.empty())
             {
                 size_t start=0, sep=0, end=0;
                 do
@@ -1214,6 +1215,8 @@ int main(int argc, char* argv[])
 
                         langs.push_back(current + "|" + (lang_New.find(track)!=lang_New.end() ? ((OK && lang_OK.find(track)!=lang_OK.end() && lang_OK[track]) ? "Y" : "N") : " ") + "|");
                     }
+                    else
+                        langs.push_back(string(10, ' ') + "| |");
                 }
                 while((start=lang.find_first_not_of(',', end))!=std::string::npos);
             }
@@ -1240,11 +1243,17 @@ int main(int argc, char* argv[])
 
                         if (Current.size() < 25)
                             Current.insert(0, 25 - Current.size(), ' ');
-                        chans.push_back(Current + "|" + ((chan_New.find(Track)!=chan_New.end() || chan_Delete) ? ((OK && (chan_Delete || (chan_OK.find(Track)!=chan_OK.end() && chan_OK[Track]))) ? "Y" : "N") : " ") + "|");
+                        if (chans.size()<=Track) // Tracks are not sorted by number
+                            chans.resize(Track+1, string(25, ' ') + "| |");
+                        chans[Track]=Current + "|" + ((chan_New.find(Track)!=chan_New.end() || chan_Delete) ? ((OK && (chan_Delete || (chan_OK.find(Track)!=chan_OK.end() && chan_OK[Track]))) ? "Y" : "N") : " ") + "|";
                     }
                 }
             }
 
+            if (langs.empty())
+                langs.push_back(string(10, ' ') + "| |");
+            if (chans.empty())
+                chans.push_back(string(25, ' ') + "| |");
             for (size_t Pos=0; Pos<langs.size() || Pos<chans.size(); Pos++)
             {
                 if (Pos!=0)

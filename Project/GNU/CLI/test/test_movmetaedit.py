@@ -156,7 +156,8 @@ def stbl(description, samples=10, duration=1000, sample_size=10, offset=0):
 def trak(kind, media_header, sample_table, *tail, id, header=None, language=0, media=None,
          name=b"Handler", pascal=True, elst=((10000, 0, 0x10000),)):
     return atom(b"trak", header or tkhd(id), atom(b"edts", table(b"elst", *elst)),
-                atom(b"mdia", media or mdhd(language), hdlr(b"mhlr", kind, name, pascal),
+                atom(b"mdia", mdhd(language) if media is None else media,
+                     hdlr(b"mhlr", kind, name, pascal),
                      atom(b"minf", media_header, hdlr(b"dhlr", b"url ", name, pascal),
                           atom(b"dinf", full_atom(b"dref", struct.pack(">I", 1),
                                                   full_atom(b"url ", flags=1))),
@@ -953,6 +954,19 @@ class Audio(TestCase):
                 row, = self.check(before, args, self.content((0, tracks[0]), (0, tracks[1])))
                 self.assertEqual((row["Channels"], row["Tracks"][0][2]), display)
         self.check_unchanged(before, "--channels", "2=L", code=ERROR)
+
+    def test_displayed_tracks(self):
+        def cells(*tracks):
+            row, = self.check_unchanged(mdat_first(video(), *tracks))
+            self.assertIn("Channels M", row)  # Last column
+            return [(row["Languages"], row["Channels"])] + [
+                (track[0], track[2]) for track in row.get("Tracks", [])]
+        self.assertEqual(cells(), [("", "")])  # Was ") en"
+        self.assertEqual(cells(audio(media=b""), audio(id=3)),
+                         [("", "0) (No description)"), ("1) en", "1) (No description)")])
+        # Channels of track 10 were displayed with the language of track 2
+        self.assertEqual(cells(*[audio(chan(MONO), id=i + 2, language=1) for i in range(12)]),
+                         [("%d) fr" % i, "%d) Mono" % i) for i in range(12)])
 
     def test_track_index(self):
         # Was refused if it has several digits
